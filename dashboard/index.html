@@ -1,0 +1,422 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>NetTalk | Admin Workspace</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <script src="/app.js" defer></script>
+
+</head>
+
+<body class="dashboard-body">
+
+    <div class="dashboard-shell">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+                <div class="brand-mark small">N.</div>
+
+                <div>
+                    <strong>NetTalk</strong>
+                    <span>ADMIN WORKSPACE</span>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                OVERVIEW
+            </div>
+
+            <a href="#overview" class="nav-link active">
+                <span>◫</span>
+                Dashboard
+            </a>
+
+            <div class="sidebar-section">
+                MANAGEMENT
+            </div>
+
+            <a href="#accounts" class="nav-link">
+                <span>♙</span>
+                User Accounts
+            </a>
+
+            <a href="#online" class="nav-link">
+                <span>◉</span>
+                Online Users
+            </a>
+
+            <a href="#announcements" class="nav-link">
+                <span>▤</span>
+                Announcements
+            </a>
+
+            <a href="#messages" class="nav-link">
+                <span>▱</span>
+                Message History
+            </a>
+
+            <div class="sidebar-bottom">
+
+                <div class="admin-profile">
+                    <div class="avatar">A</div>
+
+                    <div>
+                        <strong id="adminName">Administrator</strong>
+                        <span>Administrator</span>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    id="logoutButton"
+                    class="sidebar-logout"
+                >
+                    Sign out
+                </button>
+
+            </div>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div>
+                    <span class="topbar-label">
+                        WORKSPACE / OVERVIEW
+                    </span>
+
+                    <h1>Dashboard</h1>
+                </div>
+
+                <div class="topbar-right">
+
+                    <span class="server-indicator">
+                        <span class="dot"></span>
+                        Server monitoring
+                    </span>
+
+                    <span class="date-label" id="currentDate"></span>
+
+                </div>
+
+            </header>
+
+            <!-- OVERVIEW -->
+            <section id="overview">
+
+                <div class="page-intro">
+
+                    <div>
+                        <h2>Good day, Administrator.</h2>
+
+                        <p>
+                            Here's what's happening in your
+                            NetTalk workspace.
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="refreshButton"
+                        class="secondary-button"
+                    >
+                        Refresh data
+                    </button>
+
+                </div>
+
+                <div class="stats-grid">
+
+                    <div class="stat-card">
+
+                        <div class="stat-heading">
+                            TOTAL MESSAGES
+                        </div>
+
+                        <strong id="totalMessages">0</strong>
+
+                        <span>Recorded conversations</span>
+
+                    </div>
+
+                    <div class="stat-card">
+
+                        <div class="stat-heading">
+                            ONLINE USERS
+                        </div>
+
+                        <strong id="onlineUsers">0</strong>
+
+                        <span>Currently connected</span>
+
+                    </div>
+
+                    <div class="stat-card">
+
+                        <div class="stat-heading">
+                            TOTAL ACCOUNTS
+                        </div>
+
+                        <strong id="totalAccounts">0</strong>
+
+                        <span>Registered accounts</span>
+
+                    </div>
+
+                    <div class="stat-card">
+
+                        <div class="stat-heading">
+                            SERVER STATUS
+                        </div>
+
+                        <strong
+                            id="serverStatus"
+                            class="status-online"
+                        >
+                            Online
+                        </strong>
+
+                        <span>HTTP and TCP services</span>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- ACCOUNT MANAGEMENT -->
+            <section id="accounts" class="content-panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <span class="eyebrow">MANAGEMENT</span>
+
+                        <h2>User Accounts</h2>
+
+                        <p>
+                            Create and manage registered users.
+                        </p>
+                    </div>
+
+                </div>
+
+                <form id="accountForm" class="account-form">
+
+                    <div class="input-group">
+
+                        <label for="newUsername">
+                            Username
+                        </label>
+
+                        <input
+                            type="text"
+                            id="newUsername"
+                            minlength="3"
+                            maxlength="20"
+                            placeholder="Enter username"
+                            required
+                        >
+
+                    </div>
+
+                    <div class="input-group">
+
+                        <label for="newPassword">
+                            Temporary password
+                        </label>
+
+                        <input
+                            type="password"
+                            id="newPassword"
+                            minlength="8"
+                            maxlength="128"
+                            placeholder="At least 8 characters"
+                            required
+                        >
+
+                    </div>
+
+                    <button
+                        type="submit"
+                        id="createAccountButton"
+                        class="primary-button"
+                    >
+                        Create user
+                    </button>
+
+                </form>
+
+                <p id="accountResult" class="form-result"></p>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>USERNAME</th>
+                                <th>ROLE</th>
+                                <th>CREATED</th>
+                                <th>ACTION</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="accountsBody">
+
+                            <tr>
+                                <td colspan="4">
+                                    Loading accounts...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+            <!-- ONLINE USERS -->
+            <section id="online" class="content-panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <span class="eyebrow">CONNECTIONS</span>
+
+                        <h2>Online Users</h2>
+
+                        <p>
+                            Users currently connected to the TCP server.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div id="usersList" class="online-grid">
+
+                    <p class="empty-state">
+                        No users connected.
+                    </p>
+
+                </div>
+
+            </section>
+
+            <!-- ANNOUNCEMENTS -->
+            <section id="announcements" class="content-panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <span class="eyebrow">COMMUNICATION</span>
+
+                        <h2>Announcements</h2>
+
+                        <p>
+                            Send an announcement to all connected users.
+                        </p>
+                    </div>
+
+                </div>
+
+                <form id="broadcastForm">
+
+                    <textarea
+                        id="announcement"
+                        maxlength="1000"
+                        placeholder="Write your announcement..."
+                        required
+                    ></textarea>
+
+                    <div class="form-footer-row">
+
+                        <span>Maximum 1000 characters</span>
+
+                        <button
+                            type="submit"
+                            id="sendButton"
+                            class="primary-button"
+                        >
+                            Send announcement
+                        </button>
+
+                    </div>
+
+                </form>
+
+                <p id="broadcastResult" class="form-result"></p>
+
+            </section>
+
+            <!-- MESSAGE HISTORY -->
+            <section id="messages" class="content-panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <span class="eyebrow">ACTIVITY</span>
+
+                        <h2>Message History</h2>
+
+                        <p>
+                            Recent messages recorded by the server.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>SENDER</th>
+                                <th>RECIPIENT</th>
+                                <th>MESSAGE</th>
+                                <th>TIME</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="messagesBody">
+
+                            <tr>
+                                <td colspan="4">
+                                    No messages available.
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+            <footer>
+                NETTALK · NETWORK COMMUNICATION SYSTEM
+            </footer>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

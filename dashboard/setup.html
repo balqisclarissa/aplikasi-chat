@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Initial Setup | NetTalk</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <script src="/setup.js" defer></script>
+</head>
+
+<body class="auth-body">
+
+    <main class="auth-layout">
+
+        <section class="auth-brand">
+
+            <div class="brand-mark">N.</div>
+
+            <span class="eyebrow">
+                MESSAGING PLATFORM
+            </span>
+
+            <h1>
+                A better way<br>
+                to stay connected.
+            </h1>
+
+            <p>
+                NetTalk provides a simple space for
+                conversations and collaboration.
+            </p>
+
+            <div class="brand-bottom">
+                NETWORK COMMUNICATION SYSTEM
+            </div>
+
+        </section>
+
+        <section class="auth-content">
+
+            <div class="auth-form">
+
+                <div class="form-heading">
+
+                    <span class="form-tag">
+                        INITIAL CONFIGURATION
+                    </span>
+
+                    <h2>Set up your workspace</h2>
+
+                    <p>
+                        Create the first administrator account
+                        to initialize NetTalk.
+                    </p>
+
+                </div>
+
+                <div class="notice">
+                    The first administrator account can only
+                    be created once through this setup page.
+                </div>
+
+                <form id="setupForm">
+
+                    <label for="username">
+                        Administrator username
+                    </label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="Choose a username"
+                        minlength="3"
+                        maxlength="20"
+                        autocomplete="username"
+                        required
+                    >
+
+                    <label for="password">
+                        Password
+                    </label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="At least 8 characters"
+                        minlength="8"
+                        maxlength="128"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <label for="confirmPassword">
+                        Confirm password
+                    </label>
+
+                    <input
+                        type="password"
+                        id="confirmPassword"
+                        placeholder="Repeat your password"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <button
+                        type="submit"
+                        id="setupButton"
+                        class="primary-button"
+                    >
+                        Create administrator
+                    </button>
+
+                    <p id="setupResult" class="form-result"></p>
+
+                </form>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+</html>

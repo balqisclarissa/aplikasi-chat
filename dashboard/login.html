@@ -1,0 +1,112 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Login | NetTalk</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <script src="/login.js" defer></script>
+</head>
+
+<body class="auth-body">
+
+    <main class="auth-layout">
+
+        <section class="auth-brand">
+
+            <div class="brand-mark">N.</div>
+
+            <span class="eyebrow">
+                MESSAGING PLATFORM
+            </span>
+
+            <h1>
+                Manage your<br>
+                communication space.
+            </h1>
+
+            <p>
+                Access the administrator workspace to
+                manage accounts and monitor conversations.
+            </p>
+
+            <div class="brand-bottom">
+                NETTALK ADMINISTRATION
+            </div>
+
+        </section>
+
+        <section class="auth-content">
+
+            <div class="auth-form">
+
+                <div class="form-heading">
+
+                    <span class="form-tag">
+                        ADMINISTRATOR ACCESS
+                    </span>
+
+                    <h2>Welcome back.</h2>
+
+                    <p>
+                        Sign in to continue to your dashboard.
+                    </p>
+
+                </div>
+
+                <form id="loginForm">
+
+                    <label for="username">
+                        Username
+                    </label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="Enter your username"
+                        autocomplete="username"
+                        required
+                    >
+
+                    <label for="password">
+                        Password
+                    </label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Enter your password"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <button
+                        type="submit"
+                        id="loginButton"
+                        class="primary-button"
+                    >
+                        Sign in to dashboard
+                    </button>
+
+                    <p id="loginResult" class="form-result"></p>
+
+                </form>
+
+                <div class="form-footer">
+                    NetTalk Administrator Portal
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+</html>
