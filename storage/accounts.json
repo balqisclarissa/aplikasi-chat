@@ -1,1 +1,22 @@
-[]
+{
+    "admin": {
+        "password": {
+            "algorithm": "pbkdf2_sha256",
+            "iterations": 310000,
+            "salt": "28ee293156c4398c8608c520eccc1dc653008bb043dd857dfda2b5634cde36d7",
+            "hash": "307fbb895f477cb25975347921a8ec70eec2d599e33d4c9cd3cc16cb33992c54"
+        },
+        "role": "admin",
+        "created_at": "2026-12-02T12:32:55.567077+00:00"
+    },
+    "user": {
+        "password": {
+            "algorithm": "pbkdf2_sha256",
+            "iterations": 310000,
+            "salt": "96b6426d122ea3b65ed8b356582218a72efe4c7de858e00a270fa9cbaee5cec7",
+            "hash": "cd5922beb5c188217e6c0321d72c626b24a49765687ab01d83b5ddb575116c88"
+        },
+        "role": "user",
+        "created_at": "2026-12-02T12:33:32.878554+00:00"
+    }
+}

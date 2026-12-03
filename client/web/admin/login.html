@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Chatting Website - Admin Login</title>
+
+    <link rel="stylesheet" href="/admin/login.css">
+    <script src="/admin/login.js" defer></script>
+</head>
+<body>
+
+    <main class="auth-layout">
+
+        <section class="brand-panel">
+            <div class="brand">
+                <div class="brand-icon">C</div>
+                <span>Chatting Website</span>
+            </div>
+
+            <div class="brand-content">
+                <div class="eyebrow">ADMINISTRATION PLATFORM</div>
+
+                <h1>Manage your<br>network conversations.</h1>
+
+                <p>
+                    Kelola pengguna, pantau aktivitas komunikasi,
+                    dan kirim pengumuman melalui satu dashboard
+                    administrator.
+                </p>
+
+                <div class="feature-list">
+                    <div><span>✓</span> User Management</div>
+                    <div><span>✓</span> Message Monitoring</div>
+                    <div><span>✓</span> Broadcast Announcements</div>
+                </div>
+            </div>
+
+            <div class="brand-footer">
+                Chatting Website Administration System
+            </div>
+        </section>
+
+        <section class="form-panel">
+
+            <div class="form-container">
+
+                <div class="form-heading">
+                    <span class="section-label" id="form-label">
+                        ADMIN PORTAL
+                    </span>
+
+                    <h2 id="form-title">Administrator Login</h2>
+
+                    <p id="form-description">
+                        Masuk menggunakan akun administrator.
+                    </p>
+                </div>
+
+                <form id="admin-form">
+
+                    <div class="input-group">
+                        <label for="username">Username</label>
+
+                        <input
+                            type="text"
+                            id="username"
+                            placeholder="Masukkan username admin"
+                            minlength="3"
+                            maxlength="20"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-group">
+                        <label for="password">Password</label>
+
+                        <div class="password-wrapper">
+                            <input
+                                type="password"
+                                id="password"
+                                placeholder="Masukkan password"
+                                minlength="8"
+                                maxlength="128"
+                                autocomplete="current-password"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                id="toggle-password"
+                                class="password-toggle"
+                                aria-label="Tampilkan password"
+                            >
+                                Show
+                            </button>
+                        </div>
+                    </div>
+
+                    <div
+                        id="confirm-group"
+                        class="input-group hidden"
+                    >
+                        <label for="confirm-password">
+                            Konfirmasi Password
+                        </label>
+
+                        <input
+                            type="password"
+                            id="confirm-password"
+                            placeholder="Konfirmasi password"
+                            minlength="8"
+                            maxlength="128"
+                            autocomplete="new-password"
+                        >
+                    </div>
+
+                    <button
+                        type="submit"
+                        id="submit-button"
+                        class="primary-button"
+                    >
+                        Login to Dashboard
+                        <span>→</span>
+                    </button>
+
+                </form>
+
+                <div
+                    id="message-box"
+                    class="message-box hidden"
+                    role="status"
+                ></div>
+
+                <div class="form-footer">
+                    <span>Chatting Website Admin</span>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+</html>

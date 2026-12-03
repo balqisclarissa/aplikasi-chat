@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>NetTalk - Admin Dashboard</title>
+
+    <link rel="stylesheet" href="/admin/dashboard.css">
+    <script src="/admin/dashboard.js" defer></script>
+</head>
+<body>
+
+    <div class="dashboard-layout">
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+                <div class="brand-icon">N</div>
+
+                <div>
+                    <h2>NetTalk</h2>
+                    <span>Administration</span>
+                </div>
+            </div>
+
+            <div class="navigation-label">MAIN MENU</div>
+
+            <nav class="sidebar-nav">
+
+                <button
+                    class="nav-item active"
+                    data-section="overview"
+                    type="button"
+                >
+                    <span class="nav-icon">▦</span>
+                    Overview
+                </button>
+
+                <button
+                    class="nav-item"
+                    data-section="users"
+                    type="button"
+                >
+                    <span class="nav-icon">♙</span>
+                    User Management
+                </button>
+
+                <button
+                    class="nav-item"
+                    data-section="messages"
+                    type="button"
+                >
+                    <span class="nav-icon">▤</span>
+                    Message Monitoring
+                </button>
+
+                <button
+                    class="nav-item"
+                    data-section="broadcast"
+                    type="button"
+                >
+                    <span class="nav-icon">◉</span>
+                    Announcements
+                </button>
+
+            </nav>
+
+            <div class="sidebar-footer">
+
+                <div class="admin-profile">
+                    <div class="admin-avatar" id="admin-avatar">
+                        A
+                    </div>
+
+                    <div class="admin-profile-info">
+                        <strong id="admin-name">Administrator</strong>
+                        <span>System Admin</span>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    id="logout-button"
+                    class="logout-button"
+                >
+                    Sign Out
+                </button>
+
+            </div>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div>
+                    <span class="topbar-label">ADMINISTRATION</span>
+                    <h1 id="page-title">Dashboard Overview</h1>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="server-status">
+                        <span class="status-dot"></span>
+                        Server Active
+                    </span>
+
+                    <div class="topbar-avatar" id="topbar-avatar">
+                        A
+                    </div>
+                </div>
+
+            </header>
+
+            <div class="content-container">
+
+                <!-- OVERVIEW -->
+
+                <section
+                    id="section-overview"
+                    class="dashboard-section"
+                >
+
+                    <div class="welcome-banner">
+                        <div>
+                            <span>NETTALK CONTROL CENTER</span>
+
+                            <h2>Welcome, <span id="welcome-name">Admin</span></h2>
+
+                            <p>
+                                Pantau aktivitas dan kelola sistem
+                                komunikasi NetTalk melalui dashboard ini.
+                            </p>
+                        </div>
+
+                        <div class="banner-decoration">N</div>
+                    </div>
+
+                    <div class="stats-grid">
+
+                        <div class="stat-card">
+                            <div class="stat-heading">
+                                <span>Total Accounts</span>
+                                <div class="stat-icon">♙</div>
+                            </div>
+
+                            <strong id="stat-accounts">0</strong>
+                            <p>Registered accounts</p>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-heading">
+                                <span>Online Users</span>
+                                <div class="stat-icon">●</div>
+                            </div>
+
+                            <strong id="stat-online">0</strong>
+                            <p>Currently connected</p>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-heading">
+                                <span>Total Messages</span>
+                                <div class="stat-icon">▤</div>
+                            </div>
+
+                            <strong id="stat-messages">0</strong>
+                            <p>Messages recorded</p>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-heading">
+                                <span>Group Messages</span>
+                                <div class="stat-icon">◉</div>
+                            </div>
+
+                            <strong id="stat-groups">0</strong>
+                            <p>Group and broadcast messages</p>
+                        </div>
+
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Recent Messages</h3>
+                                <p>Aktivitas komunikasi terbaru.</p>
+                            </div>
+                        </div>
+
+                        <div
+                            id="recent-messages"
+                            class="recent-messages"
+                        ></div>
+                    </div>
+
+                </section>
+
+                <!-- USER MANAGEMENT -->
+
+                <section
+                    id="section-users"
+                    class="dashboard-section hidden"
+                >
+
+                    <div class="section-intro">
+                        <div>
+                            <h2>User Management</h2>
+                            <p>
+                                Kelola akun pengguna yang terdaftar
+                                pada sistem NetTalk.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            id="open-create-user"
+                            class="primary-button"
+                        >
+                            + Add User
+                        </button>
+                    </div>
+
+                    <div class="panel">
+
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Registered Accounts</h3>
+                                <p>Daftar akun pengguna dan administrator.</p>
+                            </div>
+
+                            <input
+                                type="search"
+                                id="user-search"
+                                class="search-input"
+                                placeholder="Search username..."
+                            >
+                        </div>
+
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>USERNAME</th>
+                                        <th>ROLE</th>
+                                        <th>CREATED AT</th>
+                                        <th>ACTION</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="accounts-table"></tbody>
+                            </table>
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- MESSAGE MONITORING -->
+
+                <section
+                    id="section-messages"
+                    class="dashboard-section hidden"
+                >
+
+                    <div class="section-intro">
+                        <div>
+                            <h2>Message Monitoring</h2>
+                            <p>
+                                Pantau riwayat pesan pribadi dan grup.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            id="refresh-messages"
+                            class="secondary-button"
+                        >
+                            Refresh
+                        </button>
+                    </div>
+
+                    <div class="panel">
+
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Message History</h3>
+                                <p>Menampilkan hingga 500 pesan terbaru.</p>
+                            </div>
+
+                            <select id="message-filter">
+                                <option value="all">All Messages</option>
+                                <option value="private">Private</option>
+                                <option value="group">Group</option>
+                            </select>
+                        </div>
+
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>TIME</th>
+                                        <th>SENDER</th>
+                                        <th>RECIPIENT</th>
+                                        <th>MESSAGE</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="messages-table"></tbody>
+                            </table>
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- BROADCAST -->
+
+                <section
+                    id="section-broadcast"
+                    class="dashboard-section hidden"
+                >
+
+                    <div class="section-intro">
+                        <div>
+                            <h2>Announcements</h2>
+                            <p>
+                                Kirim pengumuman ke seluruh pengguna NetTalk.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="panel broadcast-panel">
+
+                        <div class="panel-heading">
+                            <div>
+                                <h3>New Announcement</h3>
+                                <p>
+                                    Pesan akan muncul dalam percakapan grup.
+                                </p>
+                            </div>
+                        </div>
+
+                        <form id="broadcast-form">
+
+                            <label for="broadcast-message">
+                                Announcement Message
+                            </label>
+
+                            <textarea
+                                id="broadcast-message"
+                                placeholder="Tulis pengumuman untuk seluruh pengguna..."
+                                maxlength="5000"
+                                rows="7"
+                                required
+                            ></textarea>
+
+                            <div class="broadcast-actions">
+                                <span id="character-count">
+                                    0 / 5000 characters
+                                </span>
+
+                                <button
+                                    type="submit"
+                                    id="broadcast-button"
+                                    class="primary-button"
+                                >
+                                    Send Announcement
+                                </button>
+                            </div>
+
+                        </form>
+
+                        <div
+                            id="broadcast-feedback"
+                            class="feedback hidden"
+                            role="status"
+                        ></div>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- CREATE USER MODAL -->
+
+    <div id="user-modal" class="modal-overlay hidden">
+
+        <div
+            class="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-title"
+        >
+
+            <div class="modal-header">
+                <div>
+                    <h2 id="modal-title">Create New User</h2>
+                    <p>Tambahkan akun pengguna NetTalk.</p>
+                </div>
+
+                <button
+                    type="button"
+                    id="close-user-modal"
+                    class="close-button"
+                    aria-label="Tutup"
+                >
+                    ×
+                </button>
+            </div>
+
+            <form id="create-user-form">
+
+                <div class="form-group">
+                    <label for="new-username">Username</label>
+
+                    <input
+                        type="text"
+                        id="new-username"
+                        minlength="3"
+                        maxlength="20"
+                        placeholder="Masukkan username"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="new-password">Password</label>
+
+                    <input
+                        type="password"
+                        id="new-password"
+                        minlength="8"
+                        maxlength="128"
+                        placeholder="Minimal 8 karakter"
+                        required
+                    >
+                </div>
+
+                <div
+                    id="user-form-feedback"
+                    class="feedback hidden"
+                    role="status"
+                ></div>
+
+                <div class="modal-actions">
+                    <button
+                        type="button"
+                        id="cancel-user-modal"
+                        class="secondary-button"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="submit"
+                        id="create-user-button"
+                        class="primary-button"
+                    >
+                        Create Account
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</body>
+</html>

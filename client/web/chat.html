@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>NetTalk - Chat</title>
+
+    <link rel="stylesheet" href="chat.css">
+    <script src="chat.js" defer></script>
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+                <div class="brand-icon">N</div>
+
+                <div>
+                    <h2>NetTalk</h2>
+                    <span>Messaging Platform</span>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+
+                <div class="section-heading">
+                    <span>CONVERSATIONS</span>
+                </div>
+
+                <button
+                    class="conversation-item active"
+                    id="group-button"
+                    type="button"
+                >
+                    <div class="conversation-avatar group-avatar">
+                        G
+                    </div>
+
+                    <div class="conversation-info">
+                        <strong>Group Chat</strong>
+                        <span>Semua pengguna</span>
+                    </div>
+
+                    <span class="active-indicator"></span>
+                </button>
+
+            </div>
+
+            <div class="sidebar-section user-section">
+
+                <div class="section-heading">
+                    <span>ONLINE USERS</span>
+                    <span id="online-count">0</span>
+                </div>
+
+                <div id="user-list" class="user-list">
+                    <div class="empty-users">
+                        Memuat pengguna...
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="sidebar-bottom">
+
+                <div class="profile-card">
+                    <div class="profile-avatar" id="profile-avatar">
+                        U
+                    </div>
+
+                    <div class="profile-info">
+                        <strong id="profile-name">User</strong>
+                        <span>Online</span>
+                    </div>
+
+                    <button
+                        id="logout-button"
+                        class="logout-button"
+                        type="button"
+                        title="Logout"
+                    >
+                        ↪
+                    </button>
+                </div>
+
+            </div>
+
+        </aside>
+
+        <!-- MAIN CHAT -->
+
+        <main class="chat-main">
+
+            <header class="chat-header">
+
+                <div class="chat-header-left">
+
+                    <div
+                        class="header-avatar"
+                        id="header-avatar"
+                    >
+                        G
+                    </div>
+
+                    <div>
+                        <h2 id="chat-title">Group Chat</h2>
+                        <p id="chat-subtitle">
+                            Percakapan bersama semua pengguna
+                        </p>
+                    </div>
+
+                </div>
+
+                <div class="connection-status">
+                    <span class="status-dot"></span>
+                    <span>Connected</span>
+                </div>
+
+            </header>
+
+            <section class="chat-content">
+
+                <div class="welcome-message">
+                    <div class="welcome-icon">N</div>
+
+                    <h3>Welcome to NetTalk</h3>
+
+                    <p>
+                        Mulai percakapan dengan pengguna lain
+                        atau kirim pesan ke grup.
+                    </p>
+                </div>
+
+                <div
+                    id="message-list"
+                    class="message-list"
+                    aria-live="polite"
+                ></div>
+
+            </section>
+
+            <footer class="chat-footer">
+
+                <div class="recipient-container">
+
+                    <label for="recipient-select">
+                        Send message to:
+                    </label>
+
+                    <select id="recipient-select">
+                        <option value="Semua">
+                            Group Chat
+                        </option>
+                    </select>
+
+                </div>
+
+                <form id="message-form" class="message-form">
+
+                    <input
+                        type="text"
+                        id="message-input"
+                        placeholder="Tulis pesan..."
+                        maxlength="5000"
+                        autocomplete="off"
+                        required
+                    >
+
+                    <button
+                        type="submit"
+                        id="send-button"
+                        aria-label="Kirim pesan"
+                    >
+                        <span>Send</span>
+                        <span>➤</span>
+                    </button>
+
+                </form>
+
+                <div class="footer-note">
+                    NetTalk Messaging Platform
+                </div>
+
+            </footer>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

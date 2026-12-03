@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetTalk - Login</title>
+    <link rel="stylesheet" href="auth.css">
+    <script src="auth.js" defer></script>
+</head>
+<body>
+
+    <main class="auth-container">
+
+        <section class="brand-section">
+            <div class="brand-logo">N</div>
+
+            <h1>NetTalk</h1>
+
+            <p>
+                Connect, communicate, and collaborate
+                through one simple messaging platform.
+            </p>
+
+            <div class="brand-decoration">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </section>
+
+        <section class="form-section">
+
+            <div class="form-header">
+                <span class="eyebrow">WELCOME TO NETTALK</span>
+                <h2 id="form-title">Welcome back!</h2>
+                <p id="form-description">
+                    Login untuk melanjutkan percakapan.
+                </p>
+            </div>
+
+            <div class="form-tabs">
+                <button
+                    type="button"
+                    class="tab-button active"
+                    id="login-tab"
+                >
+                    Login
+                </button>
+
+                <button
+                    type="button"
+                    class="tab-button"
+                    id="register-tab"
+                >
+                    Register
+                </button>
+            </div>
+
+            <form id="login-form">
+
+                <div class="form-group">
+                    <label for="login-username">Username</label>
+
+                    <input
+                        type="text"
+                        id="login-username"
+                        placeholder="Masukkan username"
+                        minlength="3"
+                        maxlength="20"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+
+                    <input
+                        type="password"
+                        id="login-password"
+                        placeholder="Masukkan password"
+                        maxlength="128"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="primary-button">
+                    Login to NetTalk
+                    <span>→</span>
+                </button>
+
+            </form>
+
+            <form id="register-form" class="hidden">
+
+                <div class="form-group">
+                    <label for="register-username">Username</label>
+
+                    <input
+                        type="text"
+                        id="register-username"
+                        placeholder="Buat username"
+                        minlength="3"
+                        maxlength="20"
+                        autocomplete="username"
+                        required
+                    >
+
+                    <small>
+                        3–20 karakter. Gunakan huruf, angka, titik,
+                        tanda hubung, atau garis bawah.
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+
+                    <input
+                        type="password"
+                        id="register-password"
+                        placeholder="Buat password"
+                        minlength="8"
+                        maxlength="128"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <small>Minimal 8 karakter.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm-password">
+                        Konfirmasi Password
+                    </label>
+
+                    <input
+                        type="password"
+                        id="confirm-password"
+                        placeholder="Masukkan ulang password"
+                        minlength="8"
+                        maxlength="128"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="primary-button">
+                    Create Account
+                    <span>→</span>
+                </button>
+
+            </form>
+
+            <div id="message-box" class="message-box hidden"></div>
+
+            <div class="form-footer">
+                <span>NetTalk Messaging Platform</span>
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+</html>

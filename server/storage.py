@@ -1,80 +1,176 @@
-
 import json
+import os
 import threading
 
-from pathlib import Path
 
+class JSONStorage:
 
-class MessageStore:
+    def __init__(self, storage_dir):
 
-    def __init__(self, file_path):
+        self.storage_dir = storage_dir
 
-        self.file_path = Path(file_path)
+        self.account_file = os.path.join(
+            storage_dir,
+            "accounts.json"
+        )
 
-        self.file_path.parent.mkdir(
-            parents=True,
-            exist_ok=True
+        self.message_file = os.path.join(
+            storage_dir,
+            "messages.json"
         )
 
         self.lock = threading.RLock()
 
-        if not self.file_path.exists():
+        os.makedirs(
+            self.storage_dir,
+            exist_ok=True
+        )
 
-            self.file_path.write_text(
-                "[]",
-                encoding="utf-8"
-            )
+        self.initialize_files()
 
-    def read_messages(self):
+    # ==============================================
+    # INITIALIZE STORAGE
+    # ==============================================
 
-        try:
-
-            data = json.loads(
-                self.file_path.read_text(
-                    encoding="utf-8"
-                )
-            )
-
-            return data if isinstance(data, list) else []
-
-        except (OSError, json.JSONDecodeError):
-            return []
-
-    def add(self, message):
+    def initialize_files(self):
 
         with self.lock:
 
-            messages = self.read_messages()
+            if not os.path.exists(self.account_file):
+
+                self.write_json(
+                    self.account_file,
+                    {}
+                )
+
+            if not os.path.exists(self.message_file):
+
+                self.write_json(
+                    self.message_file,
+                    []
+                )
+
+    # ==============================================
+    # READ JSON
+    # ==============================================
+
+    def read_json(self, file_path, default=None):
+
+        if default is None:
+            default = {}
+
+        with self.lock:
+
+            try:
+
+                with open(
+                    file_path,
+                    "r",
+                    encoding="utf-8"
+                ) as file:
+
+                    data = json.load(file)
+
+                    return data
+
+            except (
+                FileNotFoundError,
+                json.JSONDecodeError,
+                OSError
+            ):
+
+                return default
+
+    # ==============================================
+    # WRITE JSON
+    # ==============================================
+
+    def write_json(self, file_path, data):
+
+        temporary_file = file_path + ".tmp"
+
+        with self.lock:
+
+            with open(
+                temporary_file,
+                "w",
+                encoding="utf-8"
+            ) as file:
+
+                json.dump(
+                    data,
+                    file,
+                    indent=4,
+                    ensure_ascii=False
+                )
+
+            os.replace(
+                temporary_file,
+                file_path
+            )
+
+    # ==============================================
+    # ACCOUNT STORAGE
+    # ==============================================
+
+    def get_accounts(self):
+
+        return self.read_json(
+            self.account_file,
+            {}
+        )
+
+    def save_accounts(self, accounts):
+
+        self.write_json(
+            self.account_file,
+            accounts
+        )
+
+    # ==============================================
+    # MESSAGE STORAGE
+    # ==============================================
+
+    def get_messages(self):
+
+        return self.read_json(
+            self.message_file,
+            []
+        )
+
+    def save_messages(self, messages):
+
+        self.write_json(
+            self.message_file,
+            messages
+        )
+
+    # ==============================================
+    # ADD MESSAGE
+    # ==============================================
+
+    def add_message(self, message):
+
+        with self.lock:
+
+            messages = self.get_messages()
 
             messages.append(message)
 
-            # Membatasi penyimpanan maksimal 5000 pesan
-            messages = messages[-5000:]
+            if len(messages) > 5000:
 
-            temp_file = self.file_path.with_suffix(".tmp")
+                messages = messages[-5000:]
 
-            temp_file.write_text(
-                json.dumps(
-                    messages,
-                    ensure_ascii=False,
-                    indent=4
-                ),
-                encoding="utf-8"
-            )
+            self.save_messages(messages)
 
-            temp_file.replace(self.file_path)
+            return message
 
-    def recent(self, limit=50):
+    # ==============================================
+    # GET MESSAGE COUNT
+    # ==============================================
 
-        with self.lock:
+    def get_message_count(self):
 
-            messages = self.read_messages()
+        messages = self.get_messages()
 
-            limit = max(1, min(limit, 500))
-
-            return messages[-limit:][::-1]
-
-    def count(self):
-
-        with self.lock:
-            return len(self.read_messages())
+        return len(messages)

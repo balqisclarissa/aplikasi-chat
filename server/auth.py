@@ -1,292 +1,453 @@
-
-import json
-import re
 import hashlib
 import hmac
-import secrets
-import threading
-
-from pathlib import Path
+import os
+import re
 from datetime import datetime, timezone
 
 
-class AccountStore:
+class AuthManager:
+    """
+    Mengelola autentikasi dan akun pengguna NetTalk.
 
-    ITERATIONS = 310000
+    Fitur:
+    - Registrasi pengguna
+    - Login pengguna
+    - Hashing password menggunakan PBKDF2-SHA256
+    - Pembuatan admin pertama
+    - Pembuatan akun oleh admin
+    - Penghapusan akun pengguna
+    - Menampilkan daftar akun
+    """
 
-    def __init__(self, file_path):
+    HASH_ALGORITHM = "pbkdf2_sha256"
+    HASH_ITERATIONS = 310_000
+    SALT_LENGTH = 32
 
-        self.file_path = Path(file_path)
+    USERNAME_PATTERN = re.compile(
+        r"^[A-Za-z0-9_.-]{3,20}$"
+    )
 
-        self.file_path.parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+    MIN_PASSWORD_LENGTH = 8
+    MAX_PASSWORD_LENGTH = 128
 
-        self.lock = threading.RLock()
+    def __init__(self, storage):
+        self.storage = storage
 
-        if not self.file_path.exists():
-            self.file_path.write_text(
-                "[]",
-                encoding="utf-8"
-            )
+    # ==========================================
+    # PASSWORD MANAGEMENT
+    # ==========================================
 
-    def read_accounts(self):
+    def _hash_password(self, password):
+        """
+        Menghasilkan hash password menggunakan PBKDF2-SHA256.
+        Setiap password menggunakan salt yang berbeda.
+        """
 
-        try:
-            data = json.loads(
-                self.file_path.read_text(
-                    encoding="utf-8"
-                )
-            )
+        salt = os.urandom(self.SALT_LENGTH)
 
-            return data if isinstance(data, list) else []
-
-        except (OSError, json.JSONDecodeError):
-            return []
-
-    def save_accounts(self, accounts):
-
-        temp_file = self.file_path.with_suffix(".tmp")
-
-        temp_file.write_text(
-            json.dumps(
-                accounts,
-                ensure_ascii=False,
-                indent=4
-            ),
-            encoding="utf-8"
-        )
-
-        temp_file.replace(self.file_path)
-
-    @staticmethod
-    def validate_username(username):
-
-        username = username.strip()
-
-        if not re.fullmatch(
-            r"[A-Za-z0-9_.-]{3,20}",
-            username
-        ):
-            raise ValueError(
-                "Username harus 3-20 karakter. "
-                "Gunakan huruf, angka, titik, "
-                "underscore, atau tanda hubung."
-            )
-
-        return username
-
-    @staticmethod
-    def validate_password(password):
-
-        if not isinstance(password, str):
-            raise ValueError("Password tidak valid.")
-
-        if not 8 <= len(password) <= 128:
-            raise ValueError(
-                "Password harus terdiri dari 8-128 karakter."
-            )
-
-    def hash_password(self, password):
-
-        salt = secrets.token_bytes(16)
-
-        hashed = hashlib.pbkdf2_hmac(
+        password_hash = hashlib.pbkdf2_hmac(
             "sha256",
             password.encode("utf-8"),
             salt,
-            self.ITERATIONS
+            self.HASH_ITERATIONS
         )
 
-        return (
-            f"pbkdf2_sha256${self.ITERATIONS}"
-            f"${salt.hex()}${hashed.hex()}"
-        )
+        return {
+            "algorithm": self.HASH_ALGORITHM,
+            "iterations": self.HASH_ITERATIONS,
+            "salt": salt.hex(),
+            "hash": password_hash.hex()
+        }
 
-    def verify_password(self, password, stored_hash):
+    def _verify_password(self, password, stored_password):
+        """
+        Memeriksa password dengan data hash yang tersimpan.
+        """
 
         try:
+            if stored_password.get("algorithm") != self.HASH_ALGORITHM:
+                return False
 
-            algorithm, iterations, salt, expected = (
-                stored_hash.split("$")
+            salt = bytes.fromhex(
+                stored_password["salt"]
             )
 
-            if algorithm != "pbkdf2_sha256":
+            expected_hash = bytes.fromhex(
+                stored_password["hash"]
+            )
+
+            iterations = int(
+                stored_password["iterations"]
+            )
+
+            if iterations <= 0:
                 return False
 
-            iterations = int(iterations)
-
-            if not 100000 <= iterations <= 1000000:
-                return False
-
-            actual = hashlib.pbkdf2_hmac(
+            actual_hash = hashlib.pbkdf2_hmac(
                 "sha256",
                 password.encode("utf-8"),
-                bytes.fromhex(salt),
+                salt,
                 iterations
             )
 
             return hmac.compare_digest(
-                actual.hex(),
-                expected
+                actual_hash,
+                expected_hash
             )
 
-        except (ValueError, TypeError, AttributeError):
+        except (KeyError, TypeError, ValueError):
             return False
 
-    def _add_account(self, username, password, role):
+    # ==========================================
+    # VALIDATION
+    # ==========================================
 
-        username = self.validate_username(username)
-
-        self.validate_password(password)
-
-        if role not in ("admin", "user"):
-            raise ValueError("Role tidak valid.")
-
-        accounts = self.read_accounts()
-
-        for account in accounts:
-
-            if account["username"].lower() == username.lower():
-
-                raise ValueError(
-                    "Username sudah digunakan."
-                )
-
-        accounts.append({
-
-            "username": username,
-
-            "password_hash": self.hash_password(password),
-
-            "role": role,
-
-            "created_at": datetime.now(
-                timezone.utc
-            ).astimezone().isoformat()
-
-        })
-
-        self.save_accounts(accounts)
-
-        return username
-
-    # Registrasi user dari aplikasi desktop melalui HTTP
-    def register_user(self, username, password):
-
-        with self.lock:
-
-            return self._add_account(
-                username,
-                password,
-                "user"
-            )
-
-    # Pembuatan administrator pertama
-    def create_first_admin(self, username, password):
-
-        with self.lock:
-
-            accounts = self.read_accounts()
-
-            if any(
-                account.get("role") == "admin"
-                for account in accounts
-            ):
-
-                raise ValueError(
-                    "Administrator sudah tersedia."
-                )
-
-            return self._add_account(
-                username,
-                password,
-                "admin"
-            )
-
-    # Admin membuat user dari dashboard
-    def create_user(self, username, password):
-
-        return self.register_user(
-            username,
-            password
-        )
-
-    def has_admin(self):
-
-        with self.lock:
-
-            return any(
-                account.get("role") == "admin"
-                for account in self.read_accounts()
-            )
-
-    def authenticate(self, username, password):
+    def _validate_username(self, username):
+        if not isinstance(username, str):
+            raise ValueError("Username harus berupa teks.")
 
         username = username.strip()
 
-        with self.lock:
+        if not self.USERNAME_PATTERN.fullmatch(username):
+            raise ValueError(
+                "Username harus terdiri dari 3–20 karakter "
+                "dan hanya boleh menggunakan huruf, angka, "
+                "titik, tanda hubung, atau garis bawah."
+            )
 
-            for account in self.read_accounts():
+        return username
 
-                if (
-                    account["username"].lower()
-                    == username.lower()
-                ):
+    def _validate_password(self, password):
+        if not isinstance(password, str):
+            raise ValueError("Password harus berupa teks.")
 
-                    if self.verify_password(
-                        password,
-                        account["password_hash"]
-                    ):
+        if not (
+            self.MIN_PASSWORD_LENGTH
+            <= len(password)
+            <= self.MAX_PASSWORD_LENGTH
+        ):
+            raise ValueError(
+                "Password harus terdiri dari 8–128 karakter."
+            )
 
-                        return {
-                            "username": account["username"],
-                            "role": account["role"]
-                        }
+    def _find_account(self, accounts, username):
+        """
+        Mencari akun tanpa membedakan huruf besar dan kecil.
+        """
 
-                    return None
+        username_lower = username.lower()
 
-        return None
+        for account_username, account_data in accounts.items():
+            if account_username.lower() == username_lower:
+                return account_username, account_data
 
-    # Menampilkan informasi akun tanpa password hash
-    def list_accounts(self):
+        return None, None
 
-        with self.lock:
+    def _public_account(self, username, account_data):
+        """
+        Mengembalikan informasi akun tanpa password hash dan salt.
+        """
 
-            accounts = self.read_accounts()
+        return {
+            "username": username,
+            "role": account_data.get("role", "user"),
+            "created_at": account_data.get("created_at")
+        }
 
-            return [
-                {
-                    "username": account["username"],
-                    "role": account["role"],
-                    "created_at": account.get(
-                        "created_at",
-                        "-"
-                    )
-                }
-                for account in accounts
-            ]
+    def _create_account_data(self, password, role):
+        password_data = self._hash_password(password)
+
+        return {
+            "password": password_data,
+            "role": role,
+            "created_at": datetime.now(
+                timezone.utc
+            ).isoformat()
+        }
+
+    # ==========================================
+    # ADMIN STATUS
+    # ==========================================
+
+    def has_admin(self):
+        """
+        Memeriksa apakah sudah terdapat akun admin.
+        """
+
+        accounts = self.storage.get_accounts()
+
+        for account in accounts.values():
+            if account.get("role") == "admin":
+                return True
+
+        return False
+
+    # ==========================================
+    # USER REGISTRATION
+    # ==========================================
+
+    def register(self, username, password, role="user"):
+        """
+        Membuat akun pengguna baru.
+
+        Registrasi publik hanya diperbolehkan
+        untuk role user.
+        """
+
+        username = self._validate_username(username)
+        self._validate_password(password)
+
+        if role != "user":
+            raise ValueError(
+                "Registrasi publik hanya diperbolehkan "
+                "untuk akun pengguna."
+            )
+
+        accounts = self.storage.get_accounts()
+
+        existing_username, _ = self._find_account(
+            accounts,
+            username
+        )
+
+        if existing_username is not None:
+            raise ValueError(
+                "Username sudah digunakan."
+            )
+
+        accounts[username] = self._create_account_data(
+            password,
+            "user"
+        )
+
+        self.storage.save_accounts(accounts)
+
+        return self._public_account(
+            username,
+            accounts[username]
+        )
+
+    # ==========================================
+    # FIRST ADMIN SETUP
+    # ==========================================
+
+    def create_first_admin(self, username, password):
+        """
+        Membuat akun admin pertama.
+
+        Fungsi ini hanya dapat digunakan ketika
+        belum ada akun dengan role admin.
+        """
+
+        username = self._validate_username(username)
+        self._validate_password(password)
+
+        accounts = self.storage.get_accounts()
+
+        for account in accounts.values():
+            if account.get("role") == "admin":
+                raise ValueError(
+                    "Admin sudah tersedia. "
+                    "Pembuatan admin pertama tidak dapat dilakukan lagi."
+                )
+
+        existing_username, _ = self._find_account(
+            accounts,
+            username
+        )
+
+        if existing_username is not None:
+            raise ValueError(
+                "Username sudah digunakan."
+            )
+
+        accounts[username] = self._create_account_data(
+            password,
+            "admin"
+        )
+
+        self.storage.save_accounts(accounts)
+
+        return self._public_account(
+            username,
+            accounts[username]
+        )
+
+    # ==========================================
+    # LOGIN
+    # ==========================================
+
+    def authenticate(self, username, password):
+        """
+        Memverifikasi username dan password.
+
+        Mengembalikan informasi akun jika berhasil.
+        Mengembalikan None jika gagal.
+        """
+
+        if not isinstance(username, str):
+            return None
+
+        if not isinstance(password, str):
+            return None
+
+        username = username.strip()
+
+        if not username or not password:
+            return None
+
+        accounts = self.storage.get_accounts()
+
+        stored_username, account_data = self._find_account(
+            accounts,
+            username
+        )
+
+        if account_data is None:
+            return None
+
+        stored_password = account_data.get("password")
+
+        if not isinstance(stored_password, dict):
+            return None
+
+        if not self._verify_password(
+            password,
+            stored_password
+        ):
+            return None
+
+        return self._public_account(
+            stored_username,
+            account_data
+        )
+
+    # ==========================================
+    # ADMIN ACCOUNT MANAGEMENT
+    # ==========================================
+
+    def create_user(self, username, password):
+        """
+        Membuat akun pengguna melalui dashboard admin.
+        """
+
+        username = self._validate_username(username)
+        self._validate_password(password)
+
+        accounts = self.storage.get_accounts()
+
+        existing_username, _ = self._find_account(
+            accounts,
+            username
+        )
+
+        if existing_username is not None:
+            raise ValueError(
+                "Username sudah digunakan."
+            )
+
+        accounts[username] = self._create_account_data(
+            password,
+            "user"
+        )
+
+        self.storage.save_accounts(accounts)
+
+        return self._public_account(
+            username,
+            accounts[username]
+        )
 
     def delete_user(self, username):
+        """
+        Menghapus akun pengguna.
 
-        with self.lock:
+        Akun admin tidak dapat dihapus melalui fungsi ini.
+        """
 
-            accounts = self.read_accounts()
+        if not isinstance(username, str):
+            raise ValueError("Username tidak valid.")
 
-            updated = [
-                account
-                for account in accounts
-                if not (
-                    account["username"].lower()
-                    == username.lower()
-                    and account["role"] == "user"
+        username = username.strip()
+
+        accounts = self.storage.get_accounts()
+
+        stored_username, account_data = self._find_account(
+            accounts,
+            username
+        )
+
+        if account_data is None:
+            raise ValueError(
+                "Akun tidak ditemukan."
+            )
+
+        if account_data.get("role") == "admin":
+            raise ValueError(
+                "Akun admin tidak dapat dihapus."
+            )
+
+        del accounts[stored_username]
+
+        self.storage.save_accounts(accounts)
+
+        return True
+
+    def list_accounts(self):
+        """
+        Mengambil seluruh akun tanpa menampilkan
+        password hash maupun salt.
+        """
+
+        accounts = self.storage.get_accounts()
+
+        account_list = []
+
+        for username, account_data in accounts.items():
+            account_list.append(
+                self._public_account(
+                    username,
+                    account_data
                 )
-            ]
+            )
 
-            if len(updated) == len(accounts):
-                return False
+        return account_list
 
-            self.save_accounts(updated)
+    # ==========================================
+    # ACCOUNT INFORMATION
+    # ==========================================
 
-            return True
+    def get_account(self, username):
+        """
+        Mengambil informasi satu akun berdasarkan username.
+        """
+
+        if not isinstance(username, str):
+            return None
+
+        accounts = self.storage.get_accounts()
+
+        stored_username, account_data = self._find_account(
+            accounts,
+            username.strip()
+        )
+
+        if account_data is None:
+            return None
+
+        return self._public_account(
+            stored_username,
+            account_data
+        )
+
+    def is_admin(self, username):
+        """
+        Memeriksa apakah akun memiliki role admin.
+        """
+
+        account = self.get_account(username)
+
+        if account is None:
+            return False
+
+        return account["role"] == "admin"

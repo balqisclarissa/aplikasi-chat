@@ -1,97 +1,100 @@
-
-import threading
+import os
 from pathlib import Path
 
-from server.auth import AccountStore
-from server.storage import MessageStore
-from server.chat_server import ChatServer
+from server.storage import JSONStorage
+from server.auth import AuthManager
+from server.chat import ChatManager
 from server.http_server import NetTalkHTTPServer
 
 
+# ==========================================
+# PROJECT CONFIGURATION
+# ==========================================
+
+BASE_DIR = Path(__file__).resolve().parent
+
+STORAGE_DIR = BASE_DIR / "storage"
+WEB_DIR = BASE_DIR / "client" / "web"
+
+HOST = os.environ.get("NETTALK_HOST", "127.0.0.1")
+
+PORT = int(
+    os.environ.get("NETTALK_PORT", "8000")
+)
+
+
+# ==========================================
+# INITIALIZE APPLICATION
+# ==========================================
+
+def create_application():
+
+    # Initialize JSON storage
+    storage = JSONStorage(
+        str(STORAGE_DIR)
+    )
+
+    # Initialize authentication manager
+    auth = AuthManager(storage)
+
+    # Initialize chat manager
+    chat = ChatManager(storage)
+
+    # Initialize HTTP server
+    http_server = NetTalkHTTPServer(
+        host=HOST,
+        port=PORT,
+        auth=auth,
+        chat=chat,
+        web_dir=str(WEB_DIR)
+    )
+
+    return http_server
+
+
+# ==========================================
+# MAIN PROGRAM
+# ==========================================
+
 def main():
 
-    project_dir = Path(__file__).resolve().parent
+    print()
+    print("=" * 50)
+    print("              NETTALK APPLICATION")
+    print("=" * 50)
 
-    # Database akun
-    auth = AccountStore(
-        project_dir / "storage" / "accounts.json"
-    )
-
-    # Database pesan
-    store = MessageStore(
-        project_dir / "storage" / "messages.json"
-    )
-
-    # TCP Chat Server
-    chat_server = ChatServer(
-        "0.0.0.0",
-        9900,
-        store,
-        auth
-    )
-
-    # HTTP Server
-    http_server = NetTalkHTTPServer(
-        "0.0.0.0",
-        8000,
-        chat_server,
-        store,
-        auth
-    )
-
-    # TCP Server dijalankan pada thread terpisah
-    tcp_thread = threading.Thread(
-        target=chat_server.start,
-        daemon=True
-    )
-
-    tcp_thread.start()
-
-    print("\n" + "=" * 48)
-    print("       NETTALK COMMUNICATION SYSTEM")
-    print("=" * 48)
-
-    print("[TCP]  Server       : Port 9900")
-    print("[HTTP] Dashboard    : Port 8000")
-
-    print(
-        "[WEB]  Admin Portal : http://127.0.0.1:8000"
-    )
-
-    print(
-        "[GUI]  User App     : py client/gui/app.py"
-    )
-
-    print("=" * 48)
-
-    if not auth.has_admin():
-
-        print(
-            "[SYSTEM] Administrator belum dibuat."
-        )
-
-        print(
-            "[SYSTEM] Buat akun Admin melalui website."
-        )
+    print("[1] Initializing application...")
 
     try:
+        server = create_application()
 
-        http_server.serve_forever()
+        print("[2] Storage initialized.")
+        print("[3] Authentication initialized.")
+        print("[4] Chat manager initialized.")
+        print("[5] HTTP server initialized.")
 
-    except KeyboardInterrupt:
+        print()
+        print("Application is ready.")
+        print()
 
-        print("\nMenghentikan server NetTalk...")
+        server.serve_forever()
 
-    finally:
+    except OSError as error:
+        print()
+        print("[ERROR] Server could not be started.")
+        print(f"Details: {error}")
 
-        chat_server.stop()
+        print()
+        print("Periksa apakah port yang digunakan sudah tersedia.")
 
-        http_server.shutdown()
+    except Exception as error:
+        print()
+        print("[ERROR] Application failed.")
+        print(f"Details: {error}")
 
-        tcp_thread.join(timeout=2)
-
-        print("[SYSTEM] Server NetTalk dihentikan.")
+        raise
 
 
 if __name__ == "__main__":
     main()
+    

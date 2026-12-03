@@ -1,783 +1,887 @@
-
 import json
+import os
 import secrets
-import threading
-import time
-
+import mimetypes
 from http.cookies import SimpleCookie
-from http.server import (
-    BaseHTTPRequestHandler,
-    ThreadingHTTPServer
-)
-
-from pathlib import Path
-from urllib.parse import urlparse, unquote
-
-from server.chat_server import MAX_MESSAGE_LENGTH
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs, unquote
 
 
 class NetTalkHTTPServer:
+    """HTTP server untuk aplikasi NetTalk."""
 
-    SESSION_DURATION = 12 * 60 * 60
+    SESSION_COOKIE = "nettalk_session"
+    SESSION_DURATION = 43200
 
-    def __init__(
-        self,
-        host,
-        port,
-        chat_server,
-        store,
-        auth
-    ):
-
+    def __init__(self, host, port, auth, chat, web_dir):
         self.host = host
         self.port = port
-
-        self.chat_server = chat_server
-        self.store = store
         self.auth = auth
+        self.chat = chat
+        self.web_dir = os.path.abspath(web_dir)
 
         self.sessions = {}
-        self.sessions_lock = threading.Lock()
+        self.session_lock = __import__("threading").RLock()
 
-        self.dashboard_dir = (
-            Path(__file__).resolve().parent.parent
-            / "dashboard"
-        )
+        self.httpd = None
 
-        outer = self
+    # ==========================================
+    # SESSION MANAGEMENT
+    # ==========================================
 
-        class Handler(BaseHTTPRequestHandler):
+    def create_session(self, account):
+        token = secrets.token_urlsafe(32)
 
-            def log_message(self, fmt, *args):
-                print("[HTTP]", fmt % args)
+        with self.session_lock:
+            self.sessions[token] = {
+                "username": account["username"],
+                "role": account["role"]
+            }
 
-            # Mengirim respons HTTP
-            def send_data(
-                self,
-                body,
-                content_type,
-                status=200,
-                headers=None
-            ):
+        return token
 
-                self.send_response(status)
+    def get_session(self, token):
+        if not token:
+            return None
 
-                self.send_header(
-                    "Content-Type",
-                    content_type
+        with self.session_lock:
+            return self.sessions.get(token)
+
+    def remove_session(self, token):
+        if not token:
+            return
+
+        with self.session_lock:
+            account = self.sessions.pop(token, None)
+
+        if account:
+            self.chat.disconnect(account["username"], token)
+
+    # ==========================================
+    # HTTP HANDLER
+    # ==========================================
+
+    def create_handler(self):
+
+        server_app = self
+
+        class RequestHandler(BaseHTTPRequestHandler):
+
+            def log_message(self, format_string, *args):
+                print(
+                    "[NetTalk] "
+                    + format_string % args
                 )
 
-                self.send_header(
-                    "Content-Length",
-                    str(len(body))
-                )
+            # ----------------------------------
+            # RESPONSE HELPERS
+            # ----------------------------------
 
-                self.send_header(
-                    "Cache-Control",
-                    "no-store"
-                )
-
-                self.send_header(
-                    "X-Content-Type-Options",
-                    "nosniff"
-                )
-
-                for key, value in (headers or {}).items():
-                    self.send_header(key, value)
-
-                self.end_headers()
-
-                try:
-                    self.wfile.write(body)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
-
-            # Mengirim JSON
-            def send_json(self, data, status=200, headers=None):
-
+            def send_json(self, data, status=200, extra_headers=None):
                 body = json.dumps(
                     data,
                     ensure_ascii=False
                 ).encode("utf-8")
 
-                self.send_data(
-                    body,
-                    "application/json; charset=utf-8",
-                    status,
-                    headers
+                self.send_response(status)
+                self.send_header(
+                    "Content-Type",
+                    "application/json; charset=utf-8"
+                )
+                self.send_header(
+                    "Content-Length",
+                    str(len(body))
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; "
+                    "script-src 'self'; "
+                    "style-src 'self'; "
+                    "img-src 'self' data:; "
+                    "connect-src 'self'; "
+                    "object-src 'none'; "
+                    "base-uri 'self'; "
+                    "frame-ancestors 'none'"
                 )
 
-            # Membaca JSON dari request
+                if extra_headers:
+                    for name, value in extra_headers.items():
+                        self.send_header(name, value)
+
+                self.end_headers()
+                self.wfile.write(body)
+
+            def send_error_json(self, message, status=400):
+                self.send_json(
+                    {
+                        "success": False,
+                        "message": message
+                    },
+                    status
+                )
+
+            def redirect(self, location):
+                self.send_response(302)
+                self.send_header("Location", location)
+                self.end_headers()
+
+            # ----------------------------------
+            # REQUEST DATA
+            # ----------------------------------
+
             def read_json(self):
-
-                length = int(
-                    self.headers.get(
-                        "Content-Length",
-                        "0"
-                    )
-                )
-
-                if length <= 0 or length > 10000:
-
-                    raise ValueError(
-                        "Ukuran data tidak valid."
-                    )
-
-                raw = self.rfile.read(length)
-
-                data = json.loads(
-                    raw.decode("utf-8")
-                )
-
-                if not isinstance(data, dict):
-
-                    raise ValueError(
-                        "Format data harus berupa object JSON."
-                    )
-
-                return data
-
-            # Memuat file HTML, CSS, JavaScript
-            def serve_static(self, filename, content_type):
-
-                path = outer.dashboard_dir / filename
-
-                if not path.is_file():
-
-                    self.send_json({
-
-                        "error": (
-                            f"File {filename} tidak ditemukan."
-                        )
-
-                    }, 404)
-
-                    return
-
-                body = path.read_bytes()
-
-                self.send_data(
-                    body,
-                    content_type
-                )
-
-            # Mengambil session browser
-            def get_session(self):
-
-                cookie = SimpleCookie()
-
-                cookie.load(
-                    self.headers.get("Cookie", "")
-                )
-
-                morsel = cookie.get(
-                    "nettalk_session"
-                )
-
-                if not morsel:
-                    return None
-
-                token = morsel.value
-
-                with outer.sessions_lock:
-
-                    session = outer.sessions.get(token)
-
-                    if not session:
-                        return None
-
-                    if session["expires"] < time.time():
-
-                        del outer.sessions[token]
-
-                        return None
-
-                    return session
-
-            # Memeriksa hak akses admin
-            def require_admin(self):
-
-                session = self.get_session()
-
-                if (
-                    not session
-                    or session["role"] != "admin"
-                ):
-
-                    self.send_json({
-
-                        "error": (
-                            "Silakan login sebagai administrator."
-                        )
-
-                    }, 401)
-
-                    return None
-
-                return session
-
-            # Membuat session admin
-            def create_admin_session(self, account):
-
-                token = secrets.token_urlsafe(32)
-
-                with outer.sessions_lock:
-
-                    outer.sessions[token] = {
-
-                        "username": account["username"],
-
-                        "role": "admin",
-
-                        "expires": (
-                            time.time()
-                            + outer.SESSION_DURATION
-                        )
-
-                    }
-
-                return {
-
-                    "Set-Cookie": (
-                        f"nettalk_session={token}; "
-                        "HttpOnly; SameSite=Strict; "
-                        "Path=/; Max-Age=43200"
-                    )
-
-                }
-
-            # GET Request
-            def do_GET(self):
-
-                path = urlparse(self.path).path
-
-                # Halaman utama
-                if path in ("/", "/login", "/setup"):
-
-                    if not outer.auth.has_admin():
-
-                        self.serve_static(
-                            "setup.html",
-                            "text/html; charset=utf-8"
-                        )
-
-                        return
-
-                    session = self.get_session()
-
-                    if (
-                        session
-                        and session["role"] == "admin"
-                    ):
-
-                        self.serve_static(
-                            "index.html",
-                            "text/html; charset=utf-8"
-                        )
-
-                    else:
-
-                        self.serve_static(
-                            "login.html",
-                            "text/html; charset=utf-8"
-                        )
-
-                    return
-
-                # File CSS
-                if path == "/style.css":
-
-                    self.serve_static(
-                        "style.css",
-                        "text/css; charset=utf-8"
-                    )
-
-                    return
-
-                # File JavaScript login
-                if path == "/login.js":
-
-                    self.serve_static(
-                        "login.js",
-                        "application/javascript; charset=utf-8"
-                    )
-
-                    return
-
-                # File JavaScript setup
-                if path == "/setup.js":
-
-                    self.serve_static(
-                        "setup.js",
-                        "application/javascript; charset=utf-8"
-                    )
-
-                    return
-
-                # File JavaScript dashboard khusus admin
-                if path == "/app.js":
-
-                    if not self.require_admin():
-                        return
-
-                    self.serve_static(
-                        "app.js",
-                        "application/javascript; charset=utf-8"
-                    )
-
-                    return
-
-                # API admin
-                if path in (
-                    "/api/status",
-                    "/api/users",
-                    "/api/messages",
-                    "/api/accounts"
-                ):
-
-                    session = self.require_admin()
-
-                    if not session:
-                        return
-
-                    if path == "/api/status":
-
-                        users = (
-                            outer.chat_server.get_online_users()
-                        )
-
-                        self.send_json({
-
-                            "application": "NetTalk",
-
-                            "status": "running",
-
-                            "online_users": len(users),
-
-                            "users": users,
-
-                            "total_messages": outer.store.count(),
-
-                            "admin": session["username"]
-
-                        })
-
-                    elif path == "/api/users":
-
-                        users = (
-                            outer.chat_server.get_online_users()
-                        )
-
-                        self.send_json({
-
-                            "users": users,
-
-                            "count": len(users)
-
-                        })
-
-                    elif path == "/api/messages":
-
-                        self.send_json({
-
-                            "messages": outer.store.recent(50)
-
-                        })
-
-                    elif path == "/api/accounts":
-
-                        self.send_json({
-
-                            "accounts": outer.auth.list_accounts()
-
-                        })
-
-                    return
-
-                if path == "/favicon.ico":
-
-                    self.send_data(
-                        b"",
-                        "image/x-icon",
-                        204
-                    )
-
-                    return
-
-                self.send_json({
-
-                    "error": "Endpoint tidak ditemukan."
-
-                }, 404)
-
-            # POST Request
-            def do_POST(self):
-
-                path = urlparse(self.path).path
-
                 try:
-
-                    # Registrasi user dari desktop GUI
-                    if path == "/api/register":
-
-                        if not outer.auth.has_admin():
-
-                            self.send_json({
-
-                                "error": (
-                                    "Sistem belum siap. "
-                                    "Admin harus dibuat terlebih dahulu."
-                                )
-
-                            }, 403)
-
-                            return
-
-                        data = self.read_json()
-
-                        username = str(
-                            data.get("username", "")
-                        )
-
-                        password = str(
-                            data.get("password", "")
-                        )
-
-                        outer.auth.register_user(
-                            username,
-                            password
-                        )
-
-                        self.send_json({
-
-                            "success": True,
-
-                            "message": (
-                                "Registrasi berhasil. "
-                                "Silakan login."
-                            )
-
-                        }, 201)
-
-                        return
-
-                    # Membuat admin pertama
-                    if path == "/api/setup-admin":
-
-                        if outer.auth.has_admin():
-
-                            self.send_json({
-
-                                "error": (
-                                    "Admin sudah tersedia. "
-                                    "Silakan login."
-                                )
-
-                            }, 409)
-
-                            return
-
-                        data = self.read_json()
-
-                        username = str(
-                            data.get("username", "")
-                        )
-
-                        password = str(
-                            data.get("password", "")
-                        )
-
-                        outer.auth.create_first_admin(
-                            username,
-                            password
-                        )
-
-                        account = outer.auth.authenticate(
-                            username,
-                            password
-                        )
-
-                        headers = self.create_admin_session(
-                            account
-                        )
-
-                        self.send_json({
-
-                            "success": True,
-
-                            "message": (
-                                "Akun administrator berhasil dibuat."
-                            )
-
-                        }, 201, headers)
-
-                        return
-
-                    # Login admin
-                    if path == "/api/login":
-
-                        data = self.read_json()
-
-                        username = str(
-                            data.get("username", "")
-                        ).strip()
-
-                        password = str(
-                            data.get("password", "")
-                        )
-
-                        account = outer.auth.authenticate(
-                            username,
-                            password
-                        )
-
-                        if not account:
-
-                            self.send_json({
-
-                                "error": (
-                                    "Username atau password salah."
-                                )
-
-                            }, 401)
-
-                            return
-
-                        if account["role"] != "admin":
-
-                            self.send_json({
-
-                                "error": (
-                                    "Akses ditolak. "
-                                    "Halaman ini khusus Admin."
-                                )
-
-                            }, 403)
-
-                            return
-
-                        headers = self.create_admin_session(
-                            account
-                        )
-
-                        self.send_json({
-
-                            "success": True,
-
-                            "message": "Login berhasil."
-
-                        }, 200, headers)
-
-                        return
-
-                    # Logout admin
-                    if path == "/api/logout":
-
-                        cookie = SimpleCookie()
-
-                        cookie.load(
-                            self.headers.get("Cookie", "")
-                        )
-
-                        morsel = cookie.get(
-                            "nettalk_session"
-                        )
-
-                        if morsel:
-
-                            with outer.sessions_lock:
-
-                                outer.sessions.pop(
-                                    morsel.value,
-                                    None
-                                )
-
-                        self.send_json({
-
-                            "success": True,
-
-                            "message": "Logout berhasil."
-
-                        }, headers={
-
-                            "Set-Cookie": (
-                                "nettalk_session=; "
-                                "HttpOnly; SameSite=Strict; "
-                                "Path=/; Max-Age=0"
-                            )
-
-                        })
-
-                        return
-
-                    # Admin membuat akun user
-                    if path == "/api/accounts":
-
-                        if not self.require_admin():
-                            return
-
-                        data = self.read_json()
-
-                        outer.auth.create_user(
-                            str(data.get("username", "")),
-                            str(data.get("password", ""))
-                        )
-
-                        self.send_json({
-
-                            "success": True,
-
-                            "message": "Akun user berhasil dibuat."
-
-                        }, 201)
-
-                        return
-
-                    # Mengirim pengumuman
-                    if path == "/api/broadcast":
-
-                        if not self.require_admin():
-                            return
-
-                        data = self.read_json()
-
-                        message = str(
-                            data.get("message", "")
-                        ).strip()
-
-                        if not message:
-
-                            self.send_json({
-
-                                "error": (
-                                    "Pesan pengumuman tidak boleh kosong."
-                                )
-
-                            }, 400)
-
-                            return
-
-                        if len(message) > MAX_MESSAGE_LENGTH:
-
-                            self.send_json({
-
-                                "error": "Pesan terlalu panjang."
-
-                            }, 400)
-
-                            return
-
-                        delivered = (
-                            outer.chat_server.broadcast_from_http(
-                                message
-                            )
-                        )
-
-                        self.send_json({
-
-                            "success": True,
-
-                            "message": (
-                                "Pengumuman berhasil dikirim."
-                            ),
-
-                            "delivered_to": delivered
-
-                        })
-
-                        return
-
-                    self.send_json({
-
-                        "error": "Endpoint tidak ditemukan."
-
-                    }, 404)
-
-                except ValueError as error:
-
-                    self.send_json({
-
-                        "error": str(error)
-
-                    }, 400)
+                    length = int(
+                        self.headers.get("Content-Length", 0)
+                    )
+
+                    if length <= 0 or length > 100000:
+                        return None
+
+                    raw = self.rfile.read(length)
+                    return json.loads(raw.decode("utf-8"))
 
                 except (
+                    ValueError,
                     UnicodeDecodeError,
                     json.JSONDecodeError
                 ):
+                    return None
 
-                    self.send_json({
+            def get_token(self):
+                cookie_header = self.headers.get("Cookie", "")
 
-                        "error": "Format JSON tidak valid."
+                cookie = SimpleCookie()
 
-                    }, 400)
+                try:
+                    cookie.load(cookie_header)
+                except Exception:
+                    return None
 
-            # DELETE Request
-            def do_DELETE(self):
-
-                path = urlparse(self.path).path
-
-                if not path.startswith("/api/accounts/"):
-
-                    self.send_json({
-
-                        "error": "Endpoint tidak ditemukan."
-
-                    }, 404)
-
-                    return
-
-                if not self.require_admin():
-                    return
-
-                username = unquote(
-                    path.split("/", 3)[-1]
+                morsel = cookie.get(
+                    server_app.SESSION_COOKIE
                 )
 
-                deleted = outer.auth.delete_user(username)
+                if morsel is None:
+                    return None
 
-                if not deleted:
+                return morsel.value
+
+            def get_current_account(self):
+                token = self.get_token()
+                session = server_app.get_session(token)
+
+                if session is None:
+                    return None
+
+                account = server_app.auth.get_account(
+                    session["username"]
+                )
+
+                if account is None:
+                    server_app.remove_session(token)
+                    return None
+
+                if account["role"] != session["role"]:
+                    server_app.remove_session(token)
+                    return None
+
+                return account
+
+            def require_login(self):
+                account = self.get_current_account()
+
+                if account is None:
+                    self.send_error_json(
+                        "Silakan login terlebih dahulu.",
+                        401
+                    )
+                    return None
+
+                return account
+
+            def require_admin(self):
+                account = self.require_login()
+
+                if account is None:
+                    return None
+
+                if account["role"] != "admin":
+                    self.send_error_json(
+                        "Akses hanya diperbolehkan untuk admin.",
+                        403
+                    )
+                    return None
+
+                return account
+
+            def set_login_cookie(self, token):
+                return {
+                    "Set-Cookie": (
+                        f"{server_app.SESSION_COOKIE}={token}; "
+                        f"HttpOnly; SameSite=Strict; "
+                        f"Path=/; Max-Age={server_app.SESSION_DURATION}"
+                    )
+                }
+
+            def clear_login_cookie(self):
+                return {
+                    "Set-Cookie": (
+                        f"{server_app.SESSION_COOKIE}=; "
+                        "HttpOnly; SameSite=Strict; "
+                        "Path=/; Max-Age=0"
+                    )
+                }
+
+            def validate_origin(self):
+                """
+                Memeriksa Origin untuk request yang mengubah data.
+                """
+
+                origin = self.headers.get("Origin")
+
+                if not origin:
+                    return True
+
+                parsed_origin = urlparse(origin)
+                host = self.headers.get("Host", "")
+
+                return (
+                    parsed_origin.netloc.lower()
+                    == host.lower()
+                    and parsed_origin.scheme in ("http", "https")
+                )
+
+            # ----------------------------------
+            # STATIC FILES
+            # ----------------------------------
+
+            def serve_file(self, relative_path):
+                relative_path = unquote(relative_path)
+
+                if relative_path in ("", "/"):
+                    relative_path = "auth.html"
+
+                relative_path = relative_path.lstrip("/")
+
+                file_path = os.path.abspath(
+                    os.path.join(
+                        server_app.web_dir,
+                        relative_path
+                    )
+                )
+
+                if not file_path.startswith(
+                    server_app.web_dir + os.sep
+                ):
+                    self.send_error(403)
+                    return
+
+                if not os.path.isfile(file_path):
+                    self.send_error(404)
+                    return
+
+                content_type, _ = mimetypes.guess_type(file_path)
+
+                if content_type is None:
+                    content_type = "application/octet-stream"
+
+                if content_type.startswith("text/") or content_type in (
+                    "application/javascript",
+                    "application/json"
+                ):
+                    content_type += "; charset=utf-8"
+
+                try:
+                    with open(file_path, "rb") as file:
+                        content = file.read()
+
+                    self.send_response(200)
+                    self.send_header(
+                        "Content-Type",
+                        content_type
+                    )
+                    self.send_header(
+                        "Content-Length",
+                        str(len(content))
+                    )
+                    self.send_header(
+                        "X-Content-Type-Options",
+                        "nosniff"
+                    )
+                    self.send_header(
+                        "X-Frame-Options",
+                        "DENY"
+                    )
+                    self.send_header(
+                        "Content-Security-Policy",
+                        "default-src 'self'; "
+                        "script-src 'self'; "
+                        "style-src 'self'; "
+                        "img-src 'self' data:; "
+                        "connect-src 'self'; "
+                        "object-src 'none'; "
+                        "base-uri 'self'; "
+                        "frame-ancestors 'none'"
+                    )
+                    self.end_headers()
+                    self.wfile.write(content)
+
+                except OSError:
+                    self.send_error(500)
+
+            # ==================================
+            # GET ROUTES
+            # ==================================
+
+            def do_GET(self):
+                parsed = urlparse(self.path)
+                path = parsed.path
+                params = parse_qs(parsed.query)
+
+                # ----------------------------------
+                # PUBLIC PAGES
+                # ----------------------------------
+
+                if path == "/":
+                    self.serve_file("auth.html")
+                    return
+
+                if path == "/auth.html":
+                    self.serve_file("auth.html")
+                    return
+
+                if path == "/admin":
+                    self.serve_file("admin/login.html")
+                    return
+
+                if path == "/admin/login":
+                    self.serve_file("admin/login.html")
+                    return
+
+                # ----------------------------------
+                # PROTECTED PAGES
+                # ----------------------------------
+
+                if path == "/chat":
+                    account = self.get_current_account()
+
+                    if account is None or account["role"] != "user":
+                        self.redirect("/")
+                        return
+
+                    self.serve_file("chat.html")
+                    return
+
+                if path == "/admin/dashboard":
+                    account = self.get_current_account()
+
+                    if account is None or account["role"] != "admin":
+                        self.redirect("/admin/login")
+                        return
+
+                    self.serve_file("admin/dashboard.html")
+                    return
+
+                # ----------------------------------
+                # PUBLIC API
+                # ----------------------------------
+
+                if path == "/api/setup-status":
+                    self.send_json({
+                        "admin_exists": server_app.auth.has_admin()
+                    })
+                    return
+
+                # ----------------------------------
+                # USER INFORMATION
+                # ----------------------------------
+
+                if path == "/api/me":
+                    account = self.require_login()
+
+                    if account is None:
+                        return
 
                     self.send_json({
+                        "success": True,
+                        "account": account
+                    })
+                    return
 
-                        "error": (
-                            "Akun tidak ditemukan "
-                            "atau bukan akun User."
+                # ----------------------------------
+                # ONLINE USERS
+                # ----------------------------------
+
+                if path == "/api/users":
+                    account = self.require_login()
+
+                    if account is None:
+                        return
+
+                    token = self.get_token()
+
+                    server_app.chat.heartbeat(
+                        account["username"],
+                        token
+                    )
+
+                    users = server_app.chat.get_online_users(
+                        exclude=account["username"]
+                    )
+
+                    self.send_json({
+                        "success": True,
+                        "users": users
+                    })
+                    return
+
+                # ----------------------------------
+                # CHAT HISTORY
+                # ----------------------------------
+
+                if path == "/api/history":
+                    account = self.require_login()
+
+                    if account is None:
+                        return
+
+                    messages = server_app.chat.get_user_history(
+                        account["username"]
+                    )
+
+                    self.send_json({
+                        "success": True,
+                        "messages": messages
+                    })
+                    return
+
+                # ----------------------------------
+                # NEW MESSAGES
+                # ----------------------------------
+
+                if path == "/api/messages/new":
+                    account = self.require_login()
+
+                    if account is None:
+                        return
+
+                    after_id = params.get(
+                        "after",
+                        ["0"]
+                    )[0]
+
+                    messages = server_app.chat.get_new_messages(
+                        account["username"],
+                        after_id
+                    )
+
+                    token = self.get_token()
+
+                    server_app.chat.heartbeat(
+                        account["username"],
+                        token
+                    )
+
+                    self.send_json({
+                        "success": True,
+                        "messages": messages
+                    })
+                    return
+
+                # ----------------------------------
+                # ADMIN API
+                # ----------------------------------
+
+                if path == "/api/admin/status":
+                    account = self.require_admin()
+
+                    if account is None:
+                        return
+
+                    stats = server_app.chat.get_stats()
+
+                    self.send_json({
+                        "success": True,
+                        "admin": account,
+                        "stats": stats
+                    })
+                    return
+
+                if path == "/api/admin/accounts":
+                    account = self.require_admin()
+
+                    if account is None:
+                        return
+
+                    accounts = server_app.auth.list_accounts()
+
+                    self.send_json({
+                        "success": True,
+                        "accounts": accounts
+                    })
+                    return
+
+                if path == "/api/admin/messages":
+                    account = self.require_admin()
+
+                    if account is None:
+                        return
+
+                    messages = server_app.chat.get_all_messages()
+
+                    self.send_json({
+                        "success": True,
+                        "messages": messages
+                    })
+                    return
+
+                # ----------------------------------
+                # STATIC ASSETS (CSS, JS, IMAGES)
+                # ----------------------------------
+
+                if path.startswith("/api/"):
+                    self.send_error(404)
+                    return
+
+                self.serve_file(path.lstrip("/"))
+
+            # ==================================
+            # POST ROUTES
+            # ==================================
+
+            def do_POST(self):
+                parsed = urlparse(self.path)
+                path = parsed.path
+
+                if not self.validate_origin():
+                    self.send_error_json(
+                        "Origin request tidak valid.",
+                        403
+                    )
+                    return
+
+                data = self.read_json()
+
+                if data is None:
+                    self.send_error_json(
+                        "Data JSON tidak valid."
+                    )
+                    return
+
+                # ----------------------------------
+                # USER REGISTRATION
+                # ----------------------------------
+
+                if path == "/api/register":
+                    try:
+                        account = server_app.auth.register(
+                            data.get("username"),
+                            data.get("password")
                         )
 
-                    }, 404)
+                        self.send_json({
+                            "success": True,
+                            "message": "Registrasi berhasil.",
+                            "account": account
+                        }, 201)
+
+                    except ValueError as error:
+                        self.send_error_json(str(error))
 
                     return
 
-                self.send_json({
+                # ----------------------------------
+                # USER LOGIN
+                # ----------------------------------
 
-                    "success": True,
-
-                    "message": (
-                        f"Akun {username} berhasil dihapus."
+                if path == "/api/login":
+                    account = server_app.auth.authenticate(
+                        data.get("username"),
+                        data.get("password")
                     )
 
-                })
+                    if account is None:
+                        self.send_error_json(
+                            "Username atau password salah.",
+                            401
+                        )
+                        return
 
-        self.httpd = ThreadingHTTPServer(
-            (host, port),
-            Handler
-        )
+                    if account["role"] != "user":
+                        self.send_error_json(
+                            "Gunakan halaman login admin.",
+                            403
+                        )
+                        return
+
+                    token = server_app.create_session(account)
+
+                    server_app.chat.heartbeat(
+                        account["username"],
+                        token
+                    )
+
+                    self.send_json({
+                        "success": True,
+                        "message": "Login berhasil.",
+                        "account": account
+                    }, extra_headers=self.set_login_cookie(token))
+
+                    return
+
+                # ----------------------------------
+                # FIRST ADMIN SETUP
+                # ----------------------------------
+
+                if path == "/api/admin/setup":
+                    try:
+                        account = server_app.auth.create_first_admin(
+                            data.get("username"),
+                            data.get("password")
+                        )
+
+                        token = server_app.create_session(account)
+
+                        self.send_json({
+                            "success": True,
+                            "message": "Admin berhasil dibuat.",
+                            "account": account
+                        }, 201, self.set_login_cookie(token))
+
+                    except ValueError as error:
+                        self.send_error_json(str(error))
+
+                    return
+
+                # ----------------------------------
+                # ADMIN LOGIN
+                # ----------------------------------
+
+                if path == "/api/admin/login":
+                    account = server_app.auth.authenticate(
+                        data.get("username"),
+                        data.get("password")
+                    )
+
+                    if account is None or account["role"] != "admin":
+                        self.send_error_json(
+                            "Username atau password admin salah.",
+                            401
+                        )
+                        return
+
+                    token = server_app.create_session(account)
+
+                    self.send_json({
+                        "success": True,
+                        "message": "Login admin berhasil.",
+                        "account": account
+                    }, extra_headers=self.set_login_cookie(token))
+
+                    return
+
+                # ----------------------------------
+                # LOGOUT
+                # ----------------------------------
+
+                if path == "/api/logout":
+                    token = self.get_token()
+
+                    server_app.remove_session(token)
+
+                    self.send_json({
+                        "success": True,
+                        "message": "Logout berhasil."
+                    }, extra_headers=self.clear_login_cookie())
+
+                    return
+
+                # ----------------------------------
+                # SEND CHAT MESSAGE
+                # ----------------------------------
+
+                if path == "/api/messages":
+                    account = self.require_login()
+
+                    if account is None:
+                        return
+
+                    if account["role"] != "user":
+                        self.send_error_json(
+                            "Admin tidak dapat menggunakan fitur chat pengguna.",
+                            403
+                        )
+                        return
+
+                    recipient = data.get("recipient")
+                    message_text = data.get("text")
+
+                    if not isinstance(recipient, str):
+                        self.send_error_json(
+                            "Penerima tidak valid."
+                        )
+                        return
+
+                    if recipient != "Semua":
+                        target = server_app.auth.get_account(recipient)
+
+                        if target is None or target["role"] != "user":
+                            self.send_error_json(
+                                "Pengguna tujuan tidak ditemukan.",
+                                404
+                            )
+                            return
+
+                    try:
+                        message = server_app.chat.send_message(
+                            account["username"],
+                            recipient,
+                            message_text
+                        )
+
+                        self.send_json({
+                            "success": True,
+                            "message": message
+                        }, 201)
+
+                    except ValueError as error:
+                        self.send_error_json(str(error))
+
+                    return
+
+                # ----------------------------------
+                # ADMIN CREATE USER
+                # ----------------------------------
+
+                if path == "/api/admin/accounts":
+                    account = self.require_admin()
+
+                    if account is None:
+                        return
+
+                    try:
+                        new_account = server_app.auth.create_user(
+                            data.get("username"),
+                            data.get("password")
+                        )
+
+                        self.send_json({
+                            "success": True,
+                            "message": "Akun berhasil dibuat.",
+                            "account": new_account
+                        }, 201)
+
+                    except ValueError as error:
+                        self.send_error_json(str(error))
+
+                    return
+
+                # ----------------------------------
+                # ADMIN BROADCAST
+                # ----------------------------------
+
+                if path == "/api/admin/broadcast":
+                    account = self.require_admin()
+
+                    if account is None:
+                        return
+
+                    try:
+                        message = server_app.chat.send_message(
+                            account["username"],
+                            "Semua",
+                            data.get("text")
+                        )
+
+                        self.send_json({
+                            "success": True,
+                            "message": "Pengumuman berhasil dikirim.",
+                            "data": message
+                        }, 201)
+
+                    except ValueError as error:
+                        self.send_error_json(str(error))
+
+                    return
+
+                self.send_error(404)
+
+            # ==================================
+            # DELETE ROUTES
+            # ==================================
+
+            def do_DELETE(self):
+                parsed = urlparse(self.path)
+                path = parsed.path
+
+                if not self.validate_origin():
+                    self.send_error_json(
+                        "Origin request tidak valid.",
+                        403
+                    )
+                    return
+
+                prefix = "/api/admin/accounts/"
+
+                if path.startswith(prefix):
+                    account = self.require_admin()
+
+                    if account is None:
+                        return
+
+                    username = unquote(
+                        path[len(prefix):]
+                    )
+
+                    try:
+                        server_app.auth.delete_user(username)
+
+                        self.send_json({
+                            "success": True,
+                            "message": "Akun berhasil dihapus."
+                        })
+
+                    except ValueError as error:
+                        self.send_error_json(str(error))
+
+                    return
+
+                self.send_error(404)
+
+        return RequestHandler
+
+    # ==========================================
+    # START SERVER
+    # ==========================================
 
     def serve_forever(self):
+        handler = self.create_handler()
 
-        print(
-            f"[HTTP] Dashboard aktif di "
-            f"http://{self.host}:{self.port}"
+        self.httpd = ThreadingHTTPServer(
+            (self.host, self.port),
+            handler
         )
 
-        self.httpd.serve_forever()
+        self.httpd.daemon_threads = True
 
-    def shutdown(self):
+        print("=" * 45)
+        print("             NETTALK SERVER")
+        print("=" * 45)
+        print(f"Server berjalan di: http://{self.host}:{self.port}")
+        print(f"Halaman pengguna  : http://{self.host}:{self.port}/")
+        print(f"Halaman admin     : http://{self.host}:{self.port}/admin")
+        print("=" * 45)
 
-        self.httpd.shutdown()
+        try:
+            self.httpd.serve_forever()
 
-        self.httpd.server_close()
+        except KeyboardInterrupt:
+            print("\nServer sedang dihentikan...")
 
-        with self.sessions_lock:
-            self.sessions.clear()
+        finally:
+            self.httpd.server_close()
+            print("NetTalk server berhenti.")
