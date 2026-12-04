@@ -18,5 +18,25 @@
         },
         "role": "user",
         "created_at": "2026-12-02T12:33:32.878554+00:00"
+    },
+    "user2": {
+        "password": {
+            "algorithm": "pbkdf2_sha256",
+            "iterations": 310000,
+            "salt": "ba612fe3277726ff386220280b4113335807fe20071e02a036bd7e674a3a1c66",
+            "hash": "1d01d2f49811e21b2eaac7d52944a3cf07cb7d3b733131aeaab66cbc635d29ed"
+        },
+        "role": "user",
+        "created_at": "2026-12-03T14:24:39.881711+00:00"
+    },
+    "user3": {
+        "password": {
+            "algorithm": "pbkdf2_sha256",
+            "iterations": 310000,
+            "salt": "ef3b77d1d5cf645d4d6f8698a33344b614732851ec5e502020db35254b0452d8",
+            "hash": "2b18adf559e273e33370ee7ae6af847ab151f609a37efdf18c1d3251fb1e58fc"
+        },
+        "role": "user",
+        "created_at": "2026-12-03T14:34:03.872096+00:00"
     }
 }

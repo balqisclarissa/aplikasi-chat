@@ -237,10 +237,6 @@ class NetTalkHTTPServer:
                 }
 
             def validate_origin(self):
-                """
-                Memeriksa Origin untuk request yang mengubah data.
-                """
-
                 origin = self.headers.get("Origin")
 
                 if not origin:
@@ -341,10 +337,6 @@ class NetTalkHTTPServer:
                 parsed = urlparse(self.path)
                 path = parsed.path
                 params = parse_qs(parsed.query)
-
-                # ----------------------------------
-                # PUBLIC PAGES
-                # ----------------------------------
 
                 if path == "/":
                     self.serve_file("auth.html")
@@ -571,10 +563,6 @@ class NetTalkHTTPServer:
                         "Data JSON tidak valid."
                     )
                     return
-
-                # ----------------------------------
-                # USER REGISTRATION
-                # ----------------------------------
 
                 if path == "/api/register":
                     try:
