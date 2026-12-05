@@ -1,1 +1,50 @@
-[]
+[
+    {
+        "id": 1,
+        "sender": "admin",
+        "recipient": "Semua",
+        "type": "group",
+        "text": "PENGUMUMAN UNTUK SEMUA USER",
+        "timestamp": "2026-12-05T12:27:37.548457+00:00"
+    },
+    {
+        "id": 2,
+        "sender": "user2",
+        "recipient": "user",
+        "type": "private",
+        "text": "TES DARI USER2",
+        "timestamp": "2026-12-05T12:27:53.582368+00:00"
+    },
+    {
+        "id": 3,
+        "sender": "user",
+        "recipient": "user2",
+        "type": "private",
+        "text": "HALO USER 2",
+        "timestamp": "2026-12-05T12:28:03.182438+00:00"
+    },
+    {
+        "id": 4,
+        "sender": "user2",
+        "recipient": "user3",
+        "type": "private",
+        "text": "TES",
+        "timestamp": "2026-12-05T12:28:08.608829+00:00"
+    },
+    {
+        "id": 5,
+        "sender": "user3",
+        "recipient": "user",
+        "type": "private",
+        "text": "TES DARI USER3",
+        "timestamp": "2026-12-05T12:28:21.580376+00:00"
+    },
+    {
+        "id": 6,
+        "sender": "user",
+        "recipient": "Semua",
+        "type": "group",
+        "text": "HALO SEMUA",
+        "timestamp": "2026-12-05T12:28:29.858009+00:00"
+    }
+]

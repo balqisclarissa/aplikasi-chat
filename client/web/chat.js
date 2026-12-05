@@ -158,9 +158,9 @@ function updateChatHeader(recipient) {
     renderCurrentConversation();
 }
 
-function getMessageType(message) {
-    if (message.type) return message.type;
 
+function getMessageType(message) {
+    // Pengumuman dari admin harus diperiksa terlebih dahulu.
     if (
         message.sender?.toLowerCase() === "admin" &&
         message.recipient === "Semua"
@@ -168,10 +168,16 @@ function getMessageType(message) {
         return "announcement";
     }
 
+    // Gunakan tipe pesan yang tersimpan jika tersedia.
+    if (message.type) {
+        return message.type;
+    }
+
     return message.recipient === "Semua"
         ? "group"
         : "private";
 }
+
 
 function matchesCurrentConversation(message) {
     const type = getMessageType(message);
