@@ -1,10 +1,1 @@
-[
-    {
-        "id": 1,
-        "sender": "user3",
-        "recipient": "user2",
-        "type": "private",
-        "text": "tes",
-        "timestamp": "2026-12-05T10:59:01.483831+00:00"
-    }
-]
+[]

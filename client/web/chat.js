@@ -203,6 +203,7 @@ function matchesCurrentConversation(message) {
 // USER LIST
 // ==========================================
 
+
 async function loadOnlineUsers() {
     if (userPolling) return;
 
@@ -211,13 +212,29 @@ async function loadOnlineUsers() {
     try {
         const result = await apiGet("/api/users");
 
-        knownUsers = result.users || [];
+        if (!result.success) {
+            throw new Error("Gagal memuat pengguna online.");
+        }
+
+        knownUsers = Array.isArray(result.users)
+            ? result.users
+            : [];
 
         renderOnlineUsers();
         updateRecipientOptions();
 
     } catch (error) {
         console.error("Online users:", error);
+
+        userList.replaceChildren();
+
+        const errorMessage = document.createElement("div");
+        errorMessage.className = "empty-users";
+        errorMessage.textContent = "Gagal memuat pengguna online.";
+
+        userList.appendChild(errorMessage);
+
+        onlineCount.textContent = "0";
 
     } finally {
         userPolling = false;

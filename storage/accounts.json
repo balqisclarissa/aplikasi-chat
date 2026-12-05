@@ -33,10 +33,10 @@
         "password": {
             "algorithm": "pbkdf2_sha256",
             "iterations": 310000,
-            "salt": "c0e061ad714cd29b1803f68e603c24c138a0f544381109e3fc9ab2ff28a62cbf",
-            "hash": "36ebd1bef44561fc75328d6a2d39673377408889893ce38bfa50282a129ba36a"
+            "salt": "003dbaf0cb08e0d05b472ae0e91834efcb796b536deeb279835cd7a595c05d16",
+            "hash": "232320864638cf5e8b63b1a762960e31482e204dbc678a0dd4093fb5fd072df8"
         },
         "role": "user",
-        "created_at": "2026-12-05T10:57:23.999131+00:00"
+        "created_at": "2026-12-05T11:36:03.402412+00:00"
     }
 }

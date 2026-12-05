@@ -406,41 +406,50 @@ class NetTalkHTTPServer:
                 # ----------------------------------
                 # ONLINE USERS
                 # ----------------------------------
-
+                
+                
                 if path == "/api/users":
                     account = self.require_login()
 
                     if account is None:
                         return
 
-                    token = self.get_token()
+                    try:
+                        token = self.get_token()
 
-                    server_app.chat.heartbeat(
-                        account["username"],
-                        token
-                    )
+                        server_app.chat.heartbeat(
+                            account["username"],
+                            token
+                        )
 
-                    # Ambil seluruh pengguna online
-                    online_users = server_app.chat.get_online_users(
-                        exclude=account["username"]
-                    )
+                        online_users = server_app.chat.get_online_users(
+                            exclude=account["username"]
+                        )
 
-                    # Ambil data akun
-                    accounts = server_app.storage.get_accounts()
+                        accounts = server_app.chat.storage.get_accounts()
 
-                    # Hilangkan akun admin dari daftar online
-                    users = [
-                        username
-                        for username in online_users
-                        if accounts.get(username, {}).get("role") != "admin"
-                    ]
+                        users = [
+                            username
+                            for username in online_users
+                            if accounts.get(username, {}).get("role") == "user"
+                        ]
 
-                    self.send_json({
-                        "success": True,
-                        "users": users
-                    })
+                        self.send_json({
+                            "success": True,
+                            "users": users
+                        })
+
+                    except Exception as error:
+                        print("[ERROR API USERS]", repr(error))
+
+                        self.send_json({
+                            "success": False,
+                            "message": str(error)
+                        }, 500)
+
                     return
 
+                
                 # ----------------------------------
                 # CHAT HISTORY
                 # ----------------------------------
