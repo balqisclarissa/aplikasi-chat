@@ -55,30 +55,23 @@ class JSONStorage:
     # ==============================================
 
     def read_json(self, file_path, default=None):
-
         if default is None:
             default = {}
 
         with self.lock:
-
             try:
-
                 with open(
                     file_path,
                     "r",
                     encoding="utf-8"
                 ) as file:
-
                     data = json.load(file)
-
                     return data
-
             except (
                 FileNotFoundError,
                 json.JSONDecodeError,
                 OSError
             ):
-
                 return default
 
     # ==============================================

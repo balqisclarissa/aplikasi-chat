@@ -354,7 +354,7 @@ class NetTalkHTTPServer:
                     return
 
                 # ----------------------------------
-                # PROTECTED PAGES
+                # PROTECTED PAGE
                 # ----------------------------------
 
                 if path == "/chat":

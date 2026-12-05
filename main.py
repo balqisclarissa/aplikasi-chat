@@ -28,19 +28,13 @@ PORT = int(
 # ==========================================
 
 def create_application():
-
-    # Initialize JSON storage
     storage = JSONStorage(
         str(STORAGE_DIR)
     )
 
-    # Initialize authentication manager
     auth = AuthManager(storage)
-
-    # Initialize chat manager
     chat = ChatManager(storage)
 
-    # Initialize HTTP server
     http_server = NetTalkHTTPServer(
         host=HOST,
         port=PORT,

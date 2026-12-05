@@ -596,12 +596,10 @@ async function initializeChat() {
 
         updateChatHeader("Semua");
 
-        // Memperbarui daftar online setiap 5 detik.
         setInterval(() => {
             loadOnlineUsers();
         }, 5000);
 
-        // Memeriksa pesan baru setiap 2 detik.
         setInterval(() => {
             pollMessages();
         }, 2000);

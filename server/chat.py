@@ -180,7 +180,7 @@ class ChatManager:
         backend memverifikasi role administrator.
         """
 
-        return self._create_message(
+        return self._crege(
             sender,
             "Semua",
             text,
