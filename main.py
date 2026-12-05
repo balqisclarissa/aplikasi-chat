@@ -60,10 +60,10 @@ def main():
 
     print()
     print("=" * 50)
-    print("              NETTALK APPLICATION")
+    print("              CHATTING WEBSITE")
     print("=" * 50)
 
-    print("[1] Initializing application...")
+    print("[1] Initializing website...")
 
     try:
         server = create_application()
@@ -74,7 +74,7 @@ def main():
         print("[5] HTTP server initialized.")
 
         print()
-        print("Application is ready.")
+        print("Website is ready.")
         print()
 
         server.serve_forever()
@@ -89,7 +89,7 @@ def main():
 
     except Exception as error:
         print()
-        print("[ERROR] Application failed.")
+        print("[ERROR] Website failed.")
         print(f"Details: {error}")
 
         raise

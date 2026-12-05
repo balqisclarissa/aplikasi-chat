@@ -107,36 +107,96 @@ function updateChatHeader(recipient) {
     currentRecipient = recipient;
 
     if (recipient === "Semua") {
+        currentView = "group";
         chatTitle.textContent = "Group Chat";
-
         chatSubtitle.textContent =
             "Percakapan bersama semua pengguna";
-
         headerAvatar.textContent = "G";
 
-    } else {
-        chatTitle.textContent = recipient;
-
+    } else if (recipient === "Pengumuman") {
+        currentView = "announcement";
+        chatTitle.textContent = "Pengumuman";
         chatSubtitle.textContent =
-            "Percakapan pribadi";
+            "Informasi resmi dari administrator";
+        headerAvatar.textContent = "!";
 
+    } else {
+        currentView = "private";
+        chatTitle.textContent = recipient;
+        chatSubtitle.textContent = "Percakapan pribadi";
         headerAvatar.textContent =
             recipient.charAt(0).toUpperCase();
     }
 
     document
-        .getElementById("group-button")
-        .classList.toggle(
-            "active",
-            recipient === "Semua"
-        );
+    .getElementById("announcement-button")
+    .addEventListener("click", () => {
+        updateChatHeader("Pengumuman");
+    });
+
+    document.getElementById("group-button")
+        .classList.toggle("active", currentView === "group");
 
     document.querySelectorAll(".user-item").forEach(item => {
         item.classList.toggle(
             "active",
+            currentView === "private" &&
             item.dataset.username === recipient
         );
     });
+
+    const announcementButton =
+        document.getElementById("announcement-button");
+
+    if (announcementButton) {
+        announcementButton.classList.toggle(
+            "active",
+            currentView === "announcement"
+        );
+    }
+
+    renderCurrentConversation();
+}
+
+function getMessageType(message) {
+    if (message.type) return message.type;
+
+    if (
+        message.sender?.toLowerCase() === "admin" &&
+        message.recipient === "Semua"
+    ) {
+        return "announcement";
+    }
+
+    return message.recipient === "Semua"
+        ? "group"
+        : "private";
+}
+
+function matchesCurrentConversation(message) {
+    const type = getMessageType(message);
+
+    if (currentView === "group") {
+        return type === "group";
+    }
+
+    if (currentView === "announcement") {
+        return type === "announcement";
+    }
+
+    return (
+        type === "private" &&
+        (
+            (
+                message.sender === currentUser &&
+                message.recipient === currentRecipient
+            ) ||
+            (
+                message.sender === currentRecipient &&
+                message.recipient === currentUser
+            )
+        )
+    );
 }
 
 // ==========================================
@@ -283,13 +343,16 @@ function formatMessageDate(timestamp) {
 // ==========================================
 
 function renderMessage(message) {
-    if (renderedMessageIds.has(message.id)) {
-        return;
-    }
+    if (!matchesCurrentConversation(message)) return;
 
-    renderedMessageIds.add(message.id);
+    const key = String(message.id);
+
+    if (renderedMessageIds.has(key)) return;
+
+    renderedMessageIds.add(key);
 
     const ownMessage = message.sender === currentUser;
+    const type = getMessageType(message);
 
     const row = document.createElement("div");
 
@@ -297,46 +360,44 @@ function renderMessage(message) {
         ? "message-row own"
         : "message-row";
 
-    const sender = document.createElement("div");
+    if (type === "announcement") {
+        row.classList.add("announcement-message");
+    }
 
+    const sender = document.createElement("div");
     sender.className = "message-sender";
 
-    sender.textContent = ownMessage
-        ? "You"
-        : message.sender;
+    sender.textContent = type === "announcement"
+        ? `${message.sender}`
+        : ownMessage ? "You" : message.sender;
 
     const bubble = document.createElement("div");
-
     bubble.className = "message-bubble";
-
     bubble.textContent = message.text;
 
     const time = document.createElement("div");
-
     time.className = "message-time";
+    time.textContent = formatMessageTime(message.timestamp);
 
-    time.textContent = formatMessageTime(
-        message.timestamp
-    );
-
-    if (!ownMessage) {
+    if (!ownMessage || type === "announcement") {
         row.appendChild(sender);
     }
 
     row.append(bubble, time);
-
     messageList.appendChild(row);
 
     messageList.scrollTop = messageList.scrollHeight;
+}
 
-    const id = Number(message.id);
+function renderCurrentConversation() {
+    messageList.replaceChildren();
+    renderedMessageIds.clear();
 
-    if (Number.isFinite(id)) {
-        lastMessageId = Math.max(
-            lastMessageId,
-            id
-        );
-    }
+    allMessages
+        .filter(matchesCurrentConversation)
+        .forEach(renderMessage);
+
+    messageList.scrollTop = messageList.scrollHeight;
 }
 
 // ==========================================
@@ -346,16 +407,15 @@ function renderMessage(message) {
 async function loadMessageHistory() {
     const result = await apiGet("/api/history");
 
-    messageList.replaceChildren();
+    allMessages = result.messages || [];
 
-    renderedMessageIds.clear();
-    lastMessageId = 0;
+    lastMessageId = allMessages.reduce(
+        (highest, message) =>
+            Math.max(highest, Number(message.id) || 0),
+        0
+    );
 
-    result.messages.forEach(message => {
-        renderMessage(message);
-    });
-
-    messageList.scrollTop = messageList.scrollHeight;
+    renderCurrentConversation();
 }
 
 // ==========================================
@@ -372,9 +432,26 @@ async function pollMessages() {
             `/api/messages/new?after=${lastMessageId}`
         );
 
-        result.messages.forEach(message => {
-            renderMessage(message);
+        const newMessages = result.messages || [];
+
+        newMessages.forEach(message => {
+            const exists = allMessages.some(
+                item => String(item.id) === String(message.id)
+            );
+
+            if (!exists) {
+                allMessages.push(message);
+            }
+
+            lastMessageId = Math.max(
+                lastMessageId,
+                Number(message.id) || 0
+            );
         });
+
+        if (newMessages.length > 0) {
+            renderCurrentConversation();
+        }
 
     } catch (error) {
         console.error("Message polling:", error);
@@ -416,7 +493,22 @@ messageForm.addEventListener("submit", async event => {
             }
         );
 
-        renderMessage(result.message);
+        const message = result.message;
+
+        if (
+            !allMessages.some(
+                item => String(item.id) === String(message.id)
+            )
+        ) {
+            allMessages.push(message);
+        }
+
+        lastMessageId = Math.max(
+            lastMessageId,
+            Number(message.id) || 0
+        );
+
+        renderCurrentConversation();
 
         messageInput.value = "";
         messageInput.focus();

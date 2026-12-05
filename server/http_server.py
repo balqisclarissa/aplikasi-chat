@@ -8,7 +8,6 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 
 class NetTalkHTTPServer:
-    """HTTP server untuk aplikasi NetTalk."""
 
     SESSION_COOKIE = "nettalk_session"
     SESSION_DURATION = 43200
@@ -69,7 +68,7 @@ class NetTalkHTTPServer:
 
             def log_message(self, format_string, *args):
                 print(
-                    "[NetTalk] "
+                    "[Chatting Website] "
                     + format_string % args
                 )
 
@@ -421,9 +420,20 @@ class NetTalkHTTPServer:
                         token
                     )
 
-                    users = server_app.chat.get_online_users(
+                    # Ambil seluruh pengguna online
+                    online_users = server_app.chat.get_online_users(
                         exclude=account["username"]
                     )
+
+                    # Ambil data akun
+                    accounts = server_app.storage.get_accounts()
+
+                    # Hilangkan akun admin dari daftar online
+                    users = [
+                        username
+                        for username in online_users
+                        if accounts.get(username, {}).get("role") != "admin"
+                    ]
 
                     self.send_json({
                         "success": True,
@@ -857,7 +867,7 @@ class NetTalkHTTPServer:
         self.httpd.daemon_threads = True
 
         print("=" * 45)
-        print("             NETTALK SERVER")
+        print("             CHATTING WEBSITE SERVER")
         print("=" * 45)
         print(f"Server berjalan di: http://{self.host}:{self.port}")
         print(f"Halaman pengguna  : http://{self.host}:{self.port}/")
@@ -872,4 +882,4 @@ class NetTalkHTTPServer:
 
         finally:
             self.httpd.server_close()
-            print("NetTalk server berhenti.")
+            print("Chatting website server berhenti.")

@@ -24,9 +24,35 @@ class ChatManager:
     def _now(self):
         return datetime.now(timezone.utc).isoformat()
 
-    # ------------------------------------------
+    # ==========================================
+    # MESSAGE TYPE
+    # ==========================================
+
+    def get_message_type(self, message):
+        """
+        Menentukan tipe pesan.
+        Mendukung pesan lama yang belum memiliki field type.
+        """
+
+        message_type = message.get("type")
+
+        if message_type in ("group", "private", "announcement"):
+            return message_type
+
+        recipient = message.get("recipient")
+        sender = str(message.get("sender", "")).lower()
+
+        if sender == "admin" and recipient == "Semua":
+            return "announcement"
+
+        if recipient == "Semua":
+            return "group"
+
+        return "private"
+
+    # ==========================================
     # ONLINE USERS
-    # ------------------------------------------
+    # ==========================================
 
     def heartbeat(self, username, token):
         if not username or not token:
@@ -54,8 +80,6 @@ class ChatManager:
             return True
 
     def _remove_inactive_users(self):
-        """Menghapus pengguna yang tidak aktif lebih dari 45 detik."""
-
         now = datetime.now(timezone.utc)
         inactive = []
 
@@ -69,8 +93,6 @@ class ChatManager:
             del self.online_users[username]
 
     def get_online_users(self, exclude=None):
-        """Mengambil daftar pengguna yang sedang online."""
-
         with self.lock:
             self._remove_inactive_users()
 
@@ -83,11 +105,11 @@ class ChatManager:
     def is_online(self, username):
         return username in self.get_online_users()
 
-    # ------------------------------------------
-    # SEND MESSAGE
-    # ------------------------------------------
+    # ==========================================
+    # CREATE MESSAGE
+    # ==========================================
 
-    def send_message(self, sender, recipient, text):
+    def _create_message(self, sender, recipient, text, message_type):
         if not isinstance(sender, str) or not sender.strip():
             raise ValueError("Pengirim tidak valid.")
 
@@ -97,20 +119,31 @@ class ChatManager:
         if not isinstance(text, str):
             raise ValueError("Pesan harus berupa teks.")
 
-        text = text.strip()
+        sender = sender.strip()
         recipient = recipient.strip()
+        text = text.strip()
 
         if not text:
             raise ValueError("Pesan tidak boleh kosong.")
 
-        if recipient == sender and recipient != "Semua":
-            raise ValueError("Tidak dapat mengirim pesan kepada diri sendiri.")
+        if message_type not in ("group", "private", "announcement"):
+            raise ValueError("Jenis pesan tidak valid.")
+
+        if message_type == "group" and recipient != "Semua":
+            raise ValueError("Pesan grup harus ditujukan kepada Semua.")
+
+        if message_type == "private" and recipient in ("Semua", sender):
+            raise ValueError("Penerima pesan pribadi tidak valid.")
+
+        if message_type == "announcement" and recipient != "Semua":
+            raise ValueError("Pengumuman harus ditujukan kepada Semua.")
 
         with self.lock:
             message = {
                 "id": self.next_message_id,
                 "sender": sender,
                 "recipient": recipient,
+                "type": message_type,
                 "text": text,
                 "timestamp": self._now()
             }
@@ -120,18 +153,57 @@ class ChatManager:
 
         return message
 
-    # ------------------------------------------
+    # ==========================================
+    # SEND GROUP / PRIVATE MESSAGE
+    # ==========================================
+
+    def send_message(self, sender, recipient, text):
+        if recipient == "Semua":
+            message_type = "group"
+        else:
+            message_type = "private"
+
+        return self._create_message(
+            sender,
+            recipient,
+            text,
+            message_type
+        )
+
+    # ==========================================
+    # SEND ADMIN ANNOUNCEMENT
+    # ==========================================
+
+    def send_announcement(self, sender, text):
+        """
+        Dipanggil oleh endpoint admin setelah
+        backend memverifikasi role administrator.
+        """
+
+        return self._create_message(
+            sender,
+            "Semua",
+            text,
+            "announcement"
+        )
+
+    # ==========================================
     # MESSAGE VISIBILITY
-    # ------------------------------------------
+    # ==========================================
 
     def _can_view_message(self, message, username):
+        message_type = self.get_message_type(message)
+
         sender = message.get("sender")
         recipient = message.get("recipient")
 
-        if recipient == "Semua":
+        if message_type in ("group", "announcement"):
             return True
 
-        return username in (sender, recipient)
+        if message_type == "private":
+            return username in (sender, recipient)
+
+        return False
 
     def get_user_history(self, username):
         messages = self.storage.get_messages()
@@ -149,7 +221,6 @@ class ChatManager:
             after_id = 0
 
         messages = self.storage.get_messages()
-
         result = []
 
         for message in messages:
@@ -158,20 +229,19 @@ class ChatManager:
             except (TypeError, ValueError):
                 continue
 
-            if message_id > after_id and self._can_view_message(
-                message, username
+            if (
+                message_id > after_id
+                and self._can_view_message(message, username)
             ):
                 result.append(message)
 
         return result
 
-    # ------------------------------------------
+    # ==========================================
     # ADMIN MESSAGE MONITORING
-    # ------------------------------------------
+    # ==========================================
 
     def get_all_messages(self, limit=500):
-        """Mengambil pesan untuk kebutuhan monitoring admin."""
-
         try:
             limit = max(1, min(int(limit), 5000))
         except (TypeError, ValueError):
@@ -180,13 +250,11 @@ class ChatManager:
         messages = self.storage.get_messages()
         return messages[-limit:]
 
-    # ------------------------------------------
+    # ==========================================
     # STATISTICS
-    # ------------------------------------------
+    # ==========================================
 
     def get_stats(self):
-        """Mengambil statistik penggunaan Chatting Website."""
-
         messages = self.storage.get_messages()
 
         with self.lock:
@@ -195,17 +263,23 @@ class ChatManager:
 
         private_count = sum(
             1 for message in messages
-            if message.get("recipient") != "Semua"
+            if self.get_message_type(message) == "private"
         )
 
         group_count = sum(
             1 for message in messages
-            if message.get("recipient") == "Semua"
+            if self.get_message_type(message) == "group"
+        )
+
+        announcement_count = sum(
+            1 for message in messages
+            if self.get_message_type(message) == "announcement"
         )
 
         return {
             "online_users": online_count,
             "total_messages": len(messages),
             "private_messages": private_count,
-            "group_messages": group_count
+            "group_messages": group_count,
+            "announcement_messages": announcement_count
         }

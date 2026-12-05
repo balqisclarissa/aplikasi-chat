@@ -41,7 +41,7 @@ function switchForm(mode) {
 
         formTitle.textContent = "Create an account";
         formDescription.textContent =
-            "Daftar untuk mulai menggunakan NetTalk.";
+            "Daftar untuk mulai menggunakan Chatting Website.";
     }
 }
 
@@ -116,7 +116,7 @@ loginForm.addEventListener("submit", async (event) => {
 
     } finally {
         button.disabled = false;
-        button.innerHTML = 'Login to NetTalk <span>→</span>';
+        button.innerHTML = 'Login to Chatting Website <span>→</span>';
     }
 });
 

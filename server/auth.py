@@ -6,18 +6,6 @@ from datetime import datetime, timezone
 
 
 class AuthManager:
-    """
-    Mengelola autentikasi dan akun pengguna NetTalk.
-
-    Fitur:
-    - Registrasi pengguna
-    - Login pengguna
-    - Hashing password menggunakan PBKDF2-SHA256
-    - Pembuatan admin pertama
-    - Pembuatan akun oleh admin
-    - Penghapusan akun pengguna
-    - Menampilkan daftar akun
-    """
 
     HASH_ALGORITHM = "pbkdf2_sha256"
     HASH_ITERATIONS = 310_000
@@ -38,10 +26,6 @@ class AuthManager:
     # ==========================================
 
     def _hash_password(self, password):
-        """
-        Menghasilkan hash password menggunakan PBKDF2-SHA256.
-        Setiap password menggunakan salt yang berbeda.
-        """
 
         salt = os.urandom(self.SALT_LENGTH)
 
@@ -278,12 +262,6 @@ class AuthManager:
     # ==========================================
 
     def authenticate(self, username, password):
-        """
-        Memverifikasi username dan password.
-
-        Mengembalikan informasi akun jika berhasil.
-        Mengembalikan None jika gagal.
-        """
 
         if not isinstance(username, str):
             return None
@@ -327,9 +305,6 @@ class AuthManager:
     # ==========================================
 
     def create_user(self, username, password):
-        """
-        Membuat akun pengguna melalui dashboard admin.
-        """
 
         username = self._validate_username(username)
         self._validate_password(password)
@@ -359,11 +334,6 @@ class AuthManager:
         )
 
     def delete_user(self, username):
-        """
-        Menghapus akun pengguna.
-
-        Akun admin tidak dapat dihapus melalui fungsi ini.
-        """
 
         if not isinstance(username, str):
             raise ValueError("Username tidak valid.")
@@ -394,10 +364,6 @@ class AuthManager:
         return True
 
     def list_accounts(self):
-        """
-        Mengambil seluruh akun tanpa menampilkan
-        password hash maupun salt.
-        """
 
         accounts = self.storage.get_accounts()
 
@@ -418,9 +384,6 @@ class AuthManager:
     # ==========================================
 
     def get_account(self, username):
-        """
-        Mengambil informasi satu akun berdasarkan username.
-        """
 
         if not isinstance(username, str):
             return None
@@ -441,9 +404,6 @@ class AuthManager:
         )
 
     def is_admin(self, username):
-        """
-        Memeriksa apakah akun memiliki role admin.
-        """
 
         account = self.get_account(username)
 

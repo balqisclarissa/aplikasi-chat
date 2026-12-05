@@ -50,7 +50,7 @@ function updateForm() {
         formTitle.textContent = "Administrator Login";
 
         formDescription.textContent =
-            "Masuk menggunakan akun administrator NetTalk.";
+            "Masuk menggunakan akun administrator.";
 
         confirmGroup.classList.add("hidden");
         confirmInput.required = false;
